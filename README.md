@@ -1,4 +1,17 @@
-# Welcome to your Expo app 👋
+# Igor's Notes
+
+A simple notes app I made for myself because somehow there wasn't one out there to fit my needs.
+
+# TODO
+
+- Decide on Nav, tabs might be good with 2 tabs a the add page without nav
+- See if want to use https://www.nativewind.dev/ or go with bare styles, might not need it for now
+- Research draggable libraries
+- Create Add/View/Edit Note screen
+- Create Scheduled notes screen
+- Create Static notes screen
+
+# Welcome to your Expo app
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
@@ -6,15 +19,15 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 1. Install dependencies
 
-   ```bash
-   npm install
-   ```
+    ```bash
+    npm install
+    ```
 
 2. Start the app
 
-   ```bash
-   npx expo start
-   ```
+    ```bash
+    npx expo start
+    ```
 
 In the output, you'll find options to open the app in a
 
@@ -24,16 +37,6 @@ In the output, you'll find options to open the app in a
 - [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
 
 ## Learn more
 
