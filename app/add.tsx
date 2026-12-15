@@ -1,46 +1,53 @@
 import { ThemedTextInput } from "@/components/ThemedTextInput";
 import { ThemedView } from "@/components/ThemedView";
-import { StyleSheet } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
 
 export default function AddNoteScreen() {
     return (
-        // TODO: figure out scrolling
-        <KeyboardAwareScrollView
-            style={styles.scrollView}
-            innerRef={(ref) => {
-                this.scroll = ref;
-            }}
+        <KeyboardAvoidingView
+            style={styles.keyboardView}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-            <ThemedView style={styles.container}>
-                <ThemedTextInput
-                    placeholder="Title"
-                    type="title"
-                    multiline
-                    style={[styles.inputs, styles.titleInput]}
-                />
-                <ThemedTextInput
-                    placeholder="Note"
-                    multiline
-                    style={[styles.inputs, styles.contentInput]}
-                    onContentSizeChange={(e) => {}}
-                />
-            </ThemedView>
-        </KeyboardAwareScrollView>
+            <ScrollView
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
+            >
+                <ThemedView style={styles.container}>
+                    <ThemedTextInput
+                        placeholder="Title"
+                        type="title"
+                        multiline
+                        style={[styles.inputs, styles.titleInput]}
+                    />
+                    <ThemedTextInput
+                        placeholder="Note"
+                        multiline
+                        style={[styles.inputs, styles.contentInput]}
+                        onContentSizeChange={(e) => {}}
+                    />
+                </ThemedView>
+            </ScrollView>
+        </KeyboardAvoidingView>
     );
 }
 
 const styles = StyleSheet.create({
+    keyboardView: {
+        flex: 1,
+    },
     scrollView: {
-        padding: 0,
-        height: "100%",
+        flex: 1,
+    },
+    scrollContent: {
+        flexGrow: 1,
     },
     container: {
         display: "flex",
         flexDirection: "column",
         gap: 2,
         paddingHorizontal: 16,
-        height: "100%",
+        flex: 1,
     },
     inputs: {
         width: "100%",
