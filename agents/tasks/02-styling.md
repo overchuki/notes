@@ -1,0 +1,1 @@
+Decide on the styling approach for the app: the code currently uses bare React Native `StyleSheet` with the template's themed components (`ThemedView`, `ThemedText`, `ThemedTextInput`) and theme constants, and the README leaves open whether to adopt NativeWind or stay with bare styles. Pick one approach (or a hybrid) and apply it consistently across the app screens.

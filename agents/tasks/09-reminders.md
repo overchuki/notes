@@ -1,0 +1,1 @@
+Add scheduled reminders as an option for each note: design how a note can carry a reminder (e.g., via the `Note` model), use a notifications API (e.g., expo-notifications) to schedule/cancel reminders per note, and expose the option from the add/edit/view flows.

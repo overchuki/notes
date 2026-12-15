@@ -8,7 +8,7 @@ export type ThemedTextProps = TextProps & {
     type?: "default" | "title" | "defaultSemiBold" | "subtitle" | "link";
 };
 
-export function ThemedText({ style, lightColor, darkColor, type = "default", ...rest }: ThemedTextProps) {
+export function ThemedText({ style, lightColor, darkColor, type = "default", ...otherProps }: ThemedTextProps) {
     const color = useThemeColor({ light: lightColor, dark: darkColor }, "text");
 
     return (
@@ -22,7 +22,7 @@ export function ThemedText({ style, lightColor, darkColor, type = "default", ...
                 type === "link" ? styles.link : undefined,
                 style,
             ]}
-            {...rest}
+            {...otherProps}
         />
     );
 }

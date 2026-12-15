@@ -1,0 +1,1 @@
+Add a home screen widget (Android and/or iOS, depending on what the chosen platform targets): define the widget's content and configuration (e.g., via expo-widget or platform-native config), add the necessary config/plugin entries in `app.json`, and wire it to show saved notes (or a static set, depending on decisions).

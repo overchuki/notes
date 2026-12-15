@@ -1,0 +1,1 @@
+Implement the note model CRUD: turn the TODO stubs in `models/note.ts` into working load / save / update / delete operations over the storage layer, with sensible `Note` construction (id generation, `metadata.createdAt`/`updatedAt`) and validation hooks for title and content (e.g., length and character checks).

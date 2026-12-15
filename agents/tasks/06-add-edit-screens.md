@@ -1,0 +1,1 @@
+Make the Add Note screen functional and create an Edit Note screen: `app/add.tsx` currently has two placeholder text inputs with no state or save behavior; wire the title and content inputs to note state, validate input, and save notes, and add a route/screen for editing an existing note.

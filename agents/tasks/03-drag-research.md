@@ -1,0 +1,1 @@
+Research draggable libraries for the notes app (the README lists this as a TODO). Investigate options on React Native / Expo (e.g., gesture-handler/reanimated-based drag, community draggable packages) and decide whether any is needed given the app is meant to stay basic.

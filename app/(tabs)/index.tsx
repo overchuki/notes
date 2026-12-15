@@ -29,6 +29,7 @@ const styles = StyleSheet.create({
     stepContainer: {
         gap: 8,
         marginBottom: 8,
+        marginTop: 64,
     },
     reactLogo: {
         height: 178,

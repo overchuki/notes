@@ -26,5 +26,7 @@ const loadNote = async (id: string): Promise<Note> => {
 // TODO
 const saveNote = async (note: Note): Promise<string> => {
     // Save the note to storage or backend
+    // Add check for alphanumeric inputs
+    // Add validation for title and content length
     return note.id;
 };

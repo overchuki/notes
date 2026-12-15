@@ -1,0 +1,1 @@
+Implement the storage layer: add local SQLite storage (e.g., via expo-sqlite) and wire the `Note` model to real persistence, replacing the stubbed `loadNote` / `saveNote` in `models/note.ts`; also design the option to sync notes with the cloud (the sync approach is still open and should be settled here).
