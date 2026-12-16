@@ -17,10 +17,28 @@ type IconSymbolName = keyof typeof MAPPING;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
+  'house': 'home',
   'house.fill': 'home',
+  'calendar': 'calendar-month',
+  'gearshape': 'settings',
+  'gearshape.fill': 'settings',
+  'plus': 'add',
+  'chevron.left': 'chevron-left',
+  'chevron.right': 'chevron-right',
+  'pencil': 'edit',
+  'checkmark': 'check',
+  'bell': 'notifications',
+  'bell.fill': 'notifications-active',
+  'star': 'star-border',
+  'star.fill': 'star',
+  'ellipsis': 'more-horiz',
+  'trash': 'delete',
+  'folder': 'folder',
+  'folder.badge.plus': 'create-new-folder',
+  'square.and.pencil': 'edit-note',
+  'doc.text': 'description',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
-  'chevron.right': 'chevron-right',
 } as IconMapping;
 
 /**

@@ -1,109 +1,144 @@
-# Task 01 — Navigation replan (decided)
+# Task 01 — Navigation shell (decided)
 
 ## Context
 
-Current routing is the untouched Expo template: root `Stack` in `app/_layout.tsx`, a `(tabs)` group holding the Home/Explore template tabs, and a standalone `app/add.tsx`. Nothing is persisted yet (`models/note.ts` has TODO stubs), so this task only defines the navigation structure: routes, the bottom-menu behavior, and stub pages.
+Current routing is the untouched Expo template: a root `Stack` in `app/_layout.tsx`, a `(tabs)` group holding the Home/Explore template tabs, and a standalone `app/add.tsx`. Nothing is persisted yet (`models/note.ts` has TODO stubs). This task builds the navigation shell and stub screens; feature behavior belongs to tasks 06/07/09/10/11.
 
-## Stack vs "tabs group" — what the terms actually mean
+The foundational decisions live in [00-foundations.md](./00-foundations.md). This file covers the navigation implementation.
 
-- **Stack** (React Navigation / expo-router `Stack`): screens are *pushed* on a stack. Pushing gives a back affordance (back button / hardware back) and per-screen options (title, header visibility). Typical for flows: list → add note → edit note → detail.
-- **Tabs** (expo-router `Tabs` / bottom-tabs navigator): screens are *siblings*; switching tabs does not push/pop. Each tab can have its own inner stack for drill-down.
-- **A "(tabs)" group** is only a file-system route group (a URL namespace). It does not create a navigator by itself; the actual navigator is decided by the `_layout.tsx` inside the group.
+## Stack vs tabs
+
+- **Stack** (expo-router `Stack`): screens are pushed; back affordance and per-screen options; good for folder drill-down and the note screen.
+- **Tabs** (expo-router `Tabs`): sibling screens; switching does not push/pop; each tab can own an inner stack.
+- **A `(tabs)` group** is only a file-system route group; the `_layout.tsx` inside it decides the navigator.
 
 ## Decision
 
-Use a **Stack root + a custom floating bottom menu**. Rationale:
+Use a **root Stack + a custom floating bottom bar**. The bar is rendered outside the `Stack`, stays visible over pushed screens, and changes state based on the current route and the note screen’s view/edit mode.
 
-- The bottom menu must stay visible on *pushed* screens (add/edit note, folder drill-down) and switch to an "informational" mode there (back button + save status / actions). A native Tabs navigator would not do that.
-- The note tree is file-like: entering a folder / note detail must feel like stack navigation (back button), while the bar still offers the tab buttons.
-- Tab switching is then done by the custom bar via router navigation (`router.navigate` / `Link`), not by the tab navigator.
+Rejected: keeping the `(tabs)` group with the default `Tabs` navigator, because the floating bar, add button, action slot, and dynamic note states cannot be expressed as native tabs.
 
-Rejected: keeping the `(tabs)` group with the default `Tabs` navigator, because the floating menu, the add button, the action slot, and the informational mode for the add/edit screen cannot be expressed as native tabs.
-
-Consequence: the `(tabs)` group is removed. `app/(tabs)/_layout.tsx` and the template tab screens (`Home`, `Explore`) are deleted/replaced.
+Consequence: the `(tabs)` group is removed. `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, and `app/(tabs)/explore.tsx` are deleted/replaced. `app/add.tsx` is also deleted; its functionality moves to `/note/[id]`.
 
 ## Route definitions
 
-| Route | File | Screen | Purpose | Stub task |
+| Route | File | Screen / mode | Purpose | Stub task |
 |---|---|---|---|---|
-| `/` | `app/index.tsx` | Files tab (default selected) | list of notes / folders | task 07 (view notes) |
-| `/calendar` | `app/calendar.tsx` | Calendar tab | calendar view | task 09 (reminders / calendar) |
-| `/settings` | `app/settings.tsx` | Settings tab | settings | settings page task |
-| `/note` | `app/note.tsx` | Add/Edit screen, create mode | create a note | task 06 |
-| `/note/[id]` | `app/note/[id].tsx` | Add/Edit screen, edit mode (same screen component) | edit an existing note | task 06 |
-| `/folders/[...path]` | `app/folders/[...path].tsx` | Folder view (file-like drill-down, supports nested folders) | browse a folder's contents | task 07 / task 04 (storage) |
-| `/notes/[id]` | `app/notes/[id].tsx` | Note detail | view a note | task 07 |
+| `/` | `app/index.tsx` | Files tab | list notes and folders | 07 |
+| `/calendar` | `app/calendar.tsx` | Calendar tab | real calendar + selected-day reminders/notes | 09 |
+| `/settings` | `app/settings.tsx` | Settings tab | theme, defaults, about | 11 |
+| `/note/[id]` | `app/note/[id].tsx` | Note screen | one route for new and existing notes; view/edit modes | 06 |
+| `/folder/[id]` | `app/folder/[id].tsx` | Folder view | notes and subfolders | 07 |
+| `/static-notes` | `app/static-notes.tsx` | Static notes | read-only samples from the Files action slot | 10 |
 
-The folder route uses a catch-all (`[...path]`), so nested folders are supported (e.g. `/folders/A/B/C` matches with `path = "A/B/C"`).
+There is **no** `/note` create route, no `/notes/[id]`, no `/note/[id]/edit`, and no `/folders/[...path]`.
 
-The add/edit screen is **one and the same**: a single screen component is used for both create mode (`/note`) and edit mode (`/note/[id]`); the route only changes whether an existing note id is passed.
+### New notes
 
-Add/edit behavior: a note is **only discarded if the screen is exited and both title and description are empty**; if a value is entered in either (title or description), the note is **saved automatically** (task 06 wires the actual save).
+- The add button generates a UUID and navigates to `/note/<uuid>?new=1` (plus `&folderId=<id>` when adding inside a folder).
+- New notes start in edit mode; existing notes start in view mode.
+- On the first successful save, clear the `new=1` parameter so re-entry defaults to view mode.
+- An empty new note exits without creating a row. An existing note cleared to empty is saved as an empty note; deletion is explicit.
 
-## Bottom menu (floating, custom)
+### Folders
 
-New component, e.g. `components/BottomNav.tsx`, rendered in the root layout outside the `Stack` (absolutely positioned at the bottom). It reads the current route with `usePathname()`:
+Folders use a separate table and stable IDs, so the route is `/folder/[id]`. Nested folders are pushed as another `/folder/[id]`. Folder create/rename/move are modals. Deleting a non-empty folder is blocked by default; the override cascades after a strong confirmation.
 
-- If the current route is a tab route (`/`, `/calendar`, `/settings`): render the tab buttons (Files default selected, Calendar, Settings), the add button (`+`, route `/note`), and an "action" slot.
-- Otherwise (any pushed route: `/note`, `/note/[id]`, `/folders/[...path]`, `/notes/[id]`) the menu is in **informational mode**: it shows a back button (`router.back()`) instead of the tab buttons, plus a set of actions:
-  - a **reminder button** (toggles the note's reminder option; reminder scheduling itself is task 09), and
-  - a **3-dot menu** that expands to "delete" and "star" (toggles the note's "important" flag; the star/important field belongs to the note model, task 05), and the menu definition is data-driven so new actions can be added easily (easily expanded).
+## Bottom bar state machine
 
-The tab layout (tabs, add button, action slot, order) is defined in a config module, e.g. `constants/nav.ts`:
+The bar is the entire control surface. It reads `usePathname()` and the note-screen state (`NoteBarState`: `noteId`, `mode`, `isNew`, `saveState`, `savedAt`) from `constants/nav.ts`. Native Stack headers are hidden.
 
-```ts
-export const navConfig = {
-  tabs: [
-    { id: "files", label: "Files", route: "/" },
-    { id: "calendar", label: "Calendar", route: "/calendar" },
-    { id: "settings", label: "Settings", route: "/settings" },
-  ],
-  add: { label: "+", route: "/note" },
-  actionSlot: { id: "action", label: "Action" }, // slot for custom actions
-};
-```
+| State | Contents |
+|---|---|
+| Files tab | Files / Calendar / Settings tabs, add button, Files action slot (static notes) |
+| Calendar tab | tabs, add button, calendar action slot (today) |
+| Settings tab | tabs only |
+| Note — view | back, edit, reminder, star, 3-dot (delete) |
+| Note — edit (existing) | back (save + exit), done/check (save + switch to view), save status, reminder, star, 3-dot (delete) |
+| Note — edit (new, unsaved) | back, save status; after first save reveal done/reminder/star/3-dot |
+| Folder | back, new note in folder, new folder, rename folder, 3-dot (delete folder) |
+| Static notes | back, optional copy to my notes |
 
-This config is the seam for user-preference customization later.
-
-## Icons
-
-Use `@expo/vector-icons` (already a dependency). Suggested icons:
-
-- Tab buttons: Files → `house.fill`, Calendar → `calendar.fill`, Settings → `settings.fill` (unselected: outline variants).
-- Add button: `plus`.
-- Action slot: `ellipsis` (three dots) or a custom app action glyph.
-- Informational mode:
-  - Back button: `chevron.left`.
-  - Reminder button: `notifications` (or `alarm`), with a distinct color when the note has a reminder enabled.
-  - 3-dot menu: `more-vert`; expanded items: `delete` (red) and `star` (filled when the note is important).
-
-In compact (keyboard-open) mode only the info-mode icons are shown; the tab buttons and the add button are hidden.
+- The view/edit switch is local state, not a route change. Animate bar items with Reanimated layout transitions (`LinearTransition`, `FadeIn`/`FadeOut`) and respect reduced motion.
+- Tabs use `router.replace` and set `animation: "none"` on the tab screens; tab taps do not grow the stack.
+- Back uses `router.canGoBack() ? router.back() : router.replace("/")`.
+- Delete-while-editing cancels pending auto-save, then navigates back after confirmation.
+- Star/reminder toggles must use partial updates so a stale editor snapshot cannot overwrite them.
 
 ## Keyboard behavior
 
-When the on-screen keyboard opens (e.g. while typing in the add/edit note title or description), options for the floating bottom menu:
+Use `react-native-keyboard-controller` (installed, Expo Go SDK 58):
 
-1. **Keep the bar at the bottom**; the keyboard covers it (bad for this design, since the info actions would be unreachable).
-2. **Move the bar above the keyboard**: compute the bar's `bottom` as `safe-area bottom + keyboard height` (via `Keyboard` events: `keyboardDidShow` / `keyboardDidHide`, or `react-native-keyboard-aware-scroll-view`, already a dependency).
-3. **Minimize the bar to a sliver of just the "info" piece above the keyboard**: when a keyboard is open, the bar drops the tab buttons, the add button, and the action slot, leaving only the informational actions (back button, reminder button, 3-dot menu, plus the save status text where applicable on the edit route), and is positioned directly above the keyboard.
+- Root layout: `<KeyboardProvider>` wraps the app.
+- Bar: `KeyboardStickyView` or the Reanimated keyboard hooks; switch to compact mode when the keyboard opens.
+- Editor: `KeyboardAwareScrollView`.
+- Compact mode hides tabs/add/action slot; in note edit it keeps back/done/save status and moves secondary actions into the 3-dot menu if needed.
+- Do not double-count keyboard height + safe-area bottom. Do not stack a second `KeyboardAvoidingView` on top of the controller. Test Android edge-to-edge and iOS keyboard frame changes.
+- Web keyboard behavior is best-effort.
 
-Recommended: option 3 — it matches the existing "informational mode" concept (the bar shows only the info actions on pushed screens anyway) and keeps the most relevant controls reachable while typing. Implementation: track keyboard height with a small hook (e.g. `useKeyboardHeight()` built on `Keyboard.addEventListener('keyboardDidShow'/'keyboardDidHide')`), and have `BottomNav` switch to a "compact" mode when the keyboard is open (hide tab buttons + add button + action slot).
+## Layout requirements
+
+- `app/_layout.tsx`: `KeyboardProvider` → `ThemeProvider` → `View style={{ flex: 1 }}` → `Stack` + `BottomNav`.
+- Hide native headers (`headerShown: false`) and handle top safe-area insets in screens.
+- Give scrollable screens bottom padding equal to the bar height; the editor needs extra padding for the keyboard/compact bar.
+- Use `zIndex`/`elevation` on Android; avoid `presentation: "modal"` for the note screen.
+- Use `constants/nav.ts` for tabs, routes, note modes, and action sets.
+
+## Icons
+
+Use `IconSymbol` (SF Symbols on iOS, Material Icons on Android/web) and extend `components/ui/icon-symbol.tsx`:
+
+- Tabs: `house.fill`/`house`, `calendar`, `gearshape.fill`/`gearshape`.
+- Add: `plus`.
+- Back: `chevron.left`; edit: `pencil`; done: `checkmark`.
+- Reminder: `bell`/`bell.fill`; star: `star`/`star.fill`; more: `ellipsis`; delete: `trash`.
+- Folder: `folder`; new folder: `folder.badge.plus`; new note: `square.and.pencil`; static notes: `doc.text`.
 
 ## Files to change
 
-- `app/_layout.tsx`: root `Stack`; declare screens for `index`, `calendar`, `settings`, `note`, `note/[id]`, `folders/[...path]`, `notes/[id]`; render the custom bottom menu outside the `Stack` so it floats over pushed screens.
-- Delete `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, `app/(tabs)/explore.tsx` (the `(tabs)` group is removed).
-- `app/index.tsx` (Files stub), `app/calendar.tsx`, `app/settings.tsx`: new stub tab screens. Each stub page carries a task comment, e.g. `// TASK: create the Files page (task 07)`.
-- `app/note.tsx` and `app/note/[id].tsx`: the shared add/edit screen (create/edit mode); task 06 implements the title/description state, validation, auto-save on exit, and the discard rule above.
-- New stubs: `app/folders/[...path].tsx`, `app/notes/[id].tsx`. These routes also show the informational mode of the bottom menu (back button + reminder button + expandable 3-dot menu), not just the edit screen.
-- The edit mode (`/note/[id]`) additionally shows the save status in the bottom menu: "saving..." while changes are being saved and "Changed saved at HH:MM" once saved (driven by a save-status in a context; task 06 wires the real save).
+- `app/_layout.tsx`: root `Stack`; declare `index`, `calendar`, `settings`, `note/[id]`, `folder/[id]`, `static-notes`; render `BottomNav` outside the `Stack`; mount `KeyboardProvider`.
+- Delete `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, `app/(tabs)/explore.tsx`, and `app/add.tsx`.
+- Add `app/index.tsx`, `app/calendar.tsx`, `app/settings.tsx`, `app/note/[id].tsx`, `app/folder/[id].tsx`, `app/static-notes.tsx` with task comments.
+- Add `components/BottomNav.tsx` (or split into `components/nav/`) with the state machine above.
+- Add `constants/nav.ts` with routes, tabs, `NoteMode`, `NavMode`, and action sets.
+- Extend `components/ui/icon-symbol.tsx` mappings.
+- `app.json`: add `ios.bundleIdentifier` and `android.package` for development builds, Maestro, and native test targets.
+- `.maestro/`: add the launch/navigation smoke flow.
+- Move the existing dark-mode toggle from `app/(tabs)/index.tsx` to the Settings stub.
+- Delete `components/HapticTab.tsx` if it is no longer used (or reuse it for bar haptics).
+- Regenerate typed routes by running the Expo dev server after the route changes; `.expo/types/router.d.ts` is stale until then.
 
-## Stub → task mapping
+## Task mapping
 
-- Files tab stub → task 07 (view notes / folder browsing).
-- Calendar tab stub → task 09 (reminders / calendar).
-- Settings tab stub → settings page task (to be defined).
-- Add/Edit note screen (`/note`, `/note/[id]`) → task 06 (one shared screen; auto-save rule and discard rule included here, real save flow in task 06).
-- Folder view stub → task 07 / task 04.
-- Note detail stub → task 07.
-- Informational-mode actions (reminder button, 3-dot menu with delete/star) → task 09 (reminder) and the note model/important flag (task 05); delete requires task 05 CRUD.
+- Files tab → task 07.
+- Calendar tab → task 09 (real calendar + reminders).
+- Settings tab → task 11.
+- Note screen (`/note/[id]`) → task 06 (view/edit, auto-save, folder assignment).
+- Folder view → task 07 / task 05 (folder CRUD).
+- Static notes → task 10.
+- Reminder button → task 09.
+- Star/delete → task 05 (model CRUD) and task 06/07 (UI).
+- Widget deep links → task 08.
+
+## Tests first (TDD)
+
+Add these before building the shell:
+
+- **Unit:** a pure `resolveBarState(pathname, noteBarState)` helper returns the tab, note-view, note-edit, new-note, folder, and static-notes states; the back helper returns `replace("/")` when `canGoBack()` is false; tab targets are the three `NAV_TABS` routes.
+- **Component (RNTL):** `BottomNav` renders tabs/add/Files slot on Files, the calendar slot on Calendar, and no add/slot on Settings; note view shows edit, note edit shows done, unsaved new note shows only back; folder and static-note states match `constants/nav.ts`; compact mode hides tabs/add/slot; every action has a stable `testID` and accessibility label.
+- **Router integration (`expo-router/testing-library`):** `/` resolves to Files only after `(tabs)/index.tsx` is removed; tab taps use `replace` and do not grow the stack; back falls back safely from a deep link; `/note/[id]`, `/folder/[id]`, and `/static-notes` render their stubs.
+- **Smoke hand-off:** add stable `testID`s and app IDs now; full navigation/keyboard smoke flows are task 12.
+- **Manual:** safe-area top/bottom insets, sticky bar above the keyboard, caret visibility, Android hardware back, iOS swipe-back during development.
+
+Add `ios.bundleIdentifier` and `android.package` to `app.json` so Maestro and development builds can identify the app, and put the smoke flow in `.maestro/`.
+
+## Acceptance criteria
+
+- All routes above exist and open without type/runtime errors.
+- The `(tabs)` group and `app/add.tsx` are gone; no duplicate `/` route.
+- The bar switches correctly between tabs, note view, note edit, new-note edit, folder, static-notes, and compact keyboard states.
+- Tab taps replace without animation; back has a safe fallback.
+- The bar stays above the keyboard and does not cover the editor caret or the last list item.
+- The existing theme toggle is available in Settings.
+- `npm run typecheck` passes after typed routes are regenerated.
+- The task’s unit/component/router tests pass on both Jest projects, and the Maestro smoke flow passes on Android and iOS.

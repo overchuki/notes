@@ -2,14 +2,48 @@
 
 A simple notes app I made for myself because somehow there wasn't one out there to fit my needs.
 
-# TODO
+# Project plan
 
-- Decide on Nav, tabs might be good with 2 tabs a the add page without nav
-- See if want to use https://www.nativewind.dev/ or go with bare styles, might not need it for now
-- Research draggable libraries
-- Create Add/View/Edit Note screen
-- Create Scheduled notes screen
-- Create Static notes screen
+The task plan and decisions live in `agents/AGENT.md` and `agents/tasks/`.
+
+Current decisions:
+
+- Root Stack plus a custom floating bottom bar (no native tab navigator).
+- One note screen at `/note/[id]`: new notes start in edit mode, existing notes start in view mode.
+- Folders are a separate table with nested folders and stable IDs (`/folder/[id]`).
+- A real Calendar tab, a static notes route from the Files action slot, and a Settings tab.
+- Local SQLite storage is planned in task 04; nothing is persisted yet.
+- Notes are listed/opened only after a successful load; missing or unreadable records route to Files and refresh the local notes/folders snapshot.
+- `react-native-keyboard-controller` handles the floating bar/editor keyboard behavior.
+- Tests are written first in every task; the Jest/RNTL setup runs against both iOS and Android projects.
+- App IDs are `com.overchuki.notes` on both platforms.
+- CI is planned but not implemented: task 12 records a GitHub Actions pipeline that would build an Android debug APK and an iOS simulator app. The repository is public, so standard GitHub-hosted runners would be free.
+- Store signing, TestFlight/Play submission, and staged rollout are task 13 (`agents/tasks/13-deployment.md`).
+
+# Testing
+
+```bash
+npm test              # both Jest projects (iOS + Android)
+npm run test:ios
+npm run test:android
+npm run typecheck
+npm run lint
+```
+
+Unit/component tests live in `__tests__/`; Jest setup is in `test/setup.ts`. The full strategy — including Maestro E2E, screenshot/style checks, notifications, widgets, and the device matrix — is in `agents/testing.md`; the full smoke/build verification task is `agents/tasks/12-smoke-tests.md`.
+
+# Builds
+
+Builds are **not implemented yet**. Task 12 (`agents/tasks/12-smoke-tests.md`) records the planned GitHub Actions pipeline:
+
+- `notes-android-debug-apk` — installable debug APK.
+- `notes-ios-simulator` — zipped simulator `.app`.
+
+When implemented, artifacts would be downloaded from the workflow run's **Artifacts** section. The iOS artifact must be installed on a simulator (or a Mac); it is not a signed App Store build. Release signing and store submission are task 13.
+
+Local iOS builds require macOS + Xcode. Local Android builds require a JDK and Android SDK; this Linux environment currently has neither.
+
+Not implemented yet: styling system, drag support, storage/CRUD, widget, reminders/calendar, static notes, and Settings. See the task files for scope.
 
 # Welcome to your Expo app
 
