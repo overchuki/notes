@@ -33,3 +33,8 @@ Use `expo-sqlite` (and `expo-crypto` for IDs) via `npx expo install`. Keep query
 - **Device integration:** run the same repository contract against real `expo-sqlite` in a development build; verify data survives app restart.
 - **Smoke hand-off:** the full create/relaunch/persistence E2E flow is task 12.
 - **Web:** document the fallback; do not block mobile on SQLite-on-web tests.
+
+## Task 01 shell handoff notes
+
+- `utils/id.ts` (`createUuid`) is an interim helper from the task 01 shell: it uses `crypto.randomUUID` when available and otherwise falls back to `Math.random`. Replace it with `expo-crypto`'s `randomUUID` here and delete the fallback (call sites in `BottomNav` and the folder screen keep the same API, or update them). `__tests__/foundations/id-test.ts` covers UUID format/uniqueness including the fallback branch — update that test when swapping the implementation.
+- The note/folder delete confirmations in the task 01 stub screens are intentional no-ops after confirmation (they must not navigate away and fake a deletion). Wire them to the model's delete/cascade operations here/from tasks 06–07, and only navigate back after the model delete and snapshot refresh have committed.

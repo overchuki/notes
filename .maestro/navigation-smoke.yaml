@@ -1,0 +1,40 @@
+appId: com.overchuki.notes
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "files-screen"
+- assertVisible:
+    id: "nav-tab-files"
+- tapOn:
+    id: "nav-tab-calendar"
+- assertVisible:
+    id: "calendar-screen"
+- tapOn:
+    id: "nav-tab-settings"
+- assertVisible:
+    id: "settings-screen"
+- assertVisible:
+    id: "settings-theme-toggle"
+- tapOn:
+    id: "nav-tab-files"
+- assertVisible:
+    id: "files-screen"
+- tapOn:
+    id: "nav-action-slot-files"
+- assertVisible:
+    id: "static-notes-screen"
+- tapOn:
+    id: "nav-action-back"
+- assertVisible:
+    id: "files-screen"
+- tapOn:
+    id: "nav-add"
+- assertVisible:
+    id: "note-screen"
+- assertVisible:
+    id: "nav-action-back"
+- tapOn:
+    id: "nav-action-back"
+- assertVisible:
+    id: "files-screen"

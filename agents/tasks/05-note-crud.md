@@ -32,3 +32,8 @@ Deletion UI (confirmation, cascade warning, “Delete anyway”) belongs to task
 - **Integration:** run the same CRUD contract against the fake DB and real SQLite.
 - **Smoke hand-off:** folder create/rename/move/delete and relaunch persistence are covered in task 12.
 - Use injected clock/UUID in tests instead of relying on wall-clock time.
+
+## Task 01 shell handoff notes
+
+- The note screen's delete confirmation and the folder screen's delete-folder confirmation are registered no-ops after the Alert in the task 01 shell. Connect them to this task's model operations: cancel pending auto-save first (note screen, task 06), delete/cascade in the model, return deleted note IDs for reminder cancellation (task 09), refresh the snapshot, and only then navigate back.
+- The bar has no `important`/reminder fields in `NoteBarState` yet, so the star/bell icons always render in their outline form. If filled-state icons are wanted, extend `NoteBarState` (tasks 06/09 own the toggles) and publish the flags on every partial update; keep updates partial so a stale editor snapshot cannot overwrite them.

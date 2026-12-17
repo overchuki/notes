@@ -13,3 +13,7 @@ Create the static notes screen at `/static-notes`, opened from the Files action 
 - **Component (RNTL):** the screen renders the samples, shows the back and optional copy actions, and exposes no edit/delete controls.
 - **Router integration:** the Files action slot navigates to `/static-notes`; back returns to `/`; a static note is not opened via `/note/[id]`.
 - **Smoke hand-off:** the full open/scroll/copy/back flow and screenshots are task 12.
+
+## Task 01 shell handoff notes
+
+- `app/static-notes.tsx` registers a stub `copy-static-note` handler (currently a no-op) plus an explicit `back` handler for the bar. Implement copy here via the model layer (create a new persisted note, refresh the snapshot). Note the bar action is screen-level: this task needs selected-static-note state in the screen for the handler closure to copy the intended note.

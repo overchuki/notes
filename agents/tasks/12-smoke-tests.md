@@ -174,3 +174,7 @@ When this task is implemented:
 - Notification delivery/cancellation and widget refresh/deep link pass on physical devices.
 - No P0/P1 defects remain; known limitations are documented.
 - Release signing/submission is explicitly deferred to task 13.
+
+## Task 01 handoff notes
+
+- `.maestro/navigation-smoke.yaml` (task 01) covers only launch, tab switching, settings-toggle visibility, the static-notes slot, and add/back — and it was not executed on devices during task 01. Run it on Android and iOS here, and extend the suite with the flows the task 01 file does not yet cover: folder open → new note in folder → back, note view → edit → done with typing and save-status changes, overflow-menu delete confirm/cancel, calendar “Today” slot behavior (task 09), static-notes copy (task 10), settings toggle press + relaunch persistence (task 11), deep-link back fallback for folder/static-notes routes, and the compact-keyboard/caret checks. Jest mocks `KeyboardStickyView` and Reanimated, so the sticky-bar-above-keyboard and layout-animation behavior can only be verified natively here or in the manual pass.

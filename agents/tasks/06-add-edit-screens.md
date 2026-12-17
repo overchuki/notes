@@ -29,3 +29,10 @@ Behavior:
 - **Existence tests:** `new=1` missing ID starts a draft; `new=1` existing ID loads the existing note; a late autosave after deletion does not recreate the note.
 - **Smoke hand-off:** create/edit/delete, relaunch persistence, keyboard, and screenshots are task 12.
 - **Manual/native during development:** keyboard avoidance, caret visibility, iOS swipe-back, Android hardware back.
+
+## Task 01 shell handoff notes
+
+- **Save-state contract (resolver latch):** the bar's `resolveBarState` reveals the full edit actions for a new note once `savedAt != null` (or `saveState === "saved"`), and keeps them revealed through later `saving`/`error` auto-save cycles. This task must therefore stamp `savedAt` on every successful save and clear `new=1` on the first successful save (not only when Done is pressed). `?new=1` itself remains necessary: it is the only signal distinguishing a not-yet-persisted draft from a deleted/stale note in the existence guard.
+- **Validation gating:** the task 01 stub publishes `NoteBarState` immediately on mount, so the bar treats any published state as validated. This task must delay publishing (or extend the contract with a loading flag) until the note has loaded, per the existence rules above.
+- **Registered stubs to implement:** `retry` (save-status button in the error state), `reminder`, `star`, and `delete` (currently a no-op after confirmation — implement cancel-pending-save → model delete → reminder cancel → snapshot refresh → navigate back). Filled star/bell icons additionally need `important`/reminder flags added to `NoteBarState` (see task 05 note).
+- The screen is wrapped so the content remounts when the note ID changes (`key={id}` in `app/note/[id].tsx`); preserve that guarantee (or an equivalent reset) when adding the load-by-ID effect. Editor bottom padding no longer double-counts the compact bar — `KeyboardAwareScrollView`'s `bottomOffset` handles the keyboard/compact-bar offset; verify caret visibility on device.

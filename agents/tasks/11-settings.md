@@ -13,3 +13,7 @@ Build the Settings tab at `/settings` (no add button or action slot in the botto
 - **Component (RNTL):** Settings renders the theme toggle/defaults/About; toggling calls the preference store; the bar exposes no add button or action slot; the dark-mode toggle reflects the stored value.
 - **Integration:** preference changes survive a remount and an app relaunch.
 - **Smoke hand-off:** theme toggle/relaunch and Settings screenshots are task 12.
+
+## Task 01 shell handoff notes
+
+- The moved toggle currently only calls `Appearance.setColorScheme` (reading the current system scheme, ignoring the Switch's passed value) and persists nothing. Drive it from the persisted preference introduced here so the switch position always reflects the stored value.

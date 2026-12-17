@@ -35,3 +35,9 @@ Note navigation:
 - **Component (RNTL):** Files list renders notes/folders and empty state; tapping a note/folder calls the correct route; tapping a stale note drops it and refreshes instead of navigating; the Files action slot opens static notes; folder view renders subfolders/notes and the new-note/new-folder/rename/delete actions; cascade confirmation copy and disabled state match the model result.
 - **Router integration:** `/` → `/folder/[id]` → `/note/[id]` and back; deep-linked missing folder redirects to `/` and refreshes; refresh on focus after edit/delete.
 - **Smoke hand-off:** nested-folder/cascade flows and screenshots are task 12.
+
+## Task 01 shell handoff notes
+
+- The folder screen's `new-folder`/`rename-folder` handlers are registered no-ops and its delete confirmation is a no-op after the Alert in the task 01 shell. Implement the modals (create/rename/move) and the blocked/cascade delete flow here, navigating back only after the model operation and snapshot refresh commit.
+- The folder bar actions are currently shown and registered immediately from the pathname, before any existence check. Add the `loadFolder` validation/redirect before enabling mutating actions, mirroring the note guard in task 06.
+- **Duplicate-push guard:** `NavStateContext` assumes one mounted screen instance per note/folder ID for published bar state and handlers; if the same `/note/[id]` or `/folder/[id]` were pushed twice, unmounting the top copy would clear the state/handlers of the copy beneath. Guard list/folder taps against double-tap duplicate pushes (or fix the context with focus re-publication) when wiring list navigation.

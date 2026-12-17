@@ -28,3 +28,9 @@ Reminders:
 - **Integration:** save/reschedule/clear a reminder through the note screen; delete a note cancels it; folder cascade cancels every affected ID; a notification tap for a deleted note lands on `/` with a refreshed snapshot.
 - **Native feature tests:** verify the notification adapter against `expo-notifications` on a development build.
 - **Smoke hand-off:** permission grant/deny, background delivery, notification tap, timezone/locale, and physical-device checks are task 12. Use Appium/native tests only if system-shade interaction is unreliable in Maestro.
+
+## Task 01 shell handoff notes
+
+- `app/calendar.tsx` already registers a stub `today` handler under `CALENDAR_ACTIONS_KEY` for the bar's calendar action slot. Implement the real select/scroll-to-today behavior in that handler (the slot currently does nothing beyond being wired/testable).
+- The Calendar tab add button currently creates a note with no reminder default (`BottomNav`'s `openNewNote` carries no date). To satisfy “selected day as the default reminder date” above, extend the add flow with a selected-day contract (e.g. a calendar-scoped default passed to the note screen) — this crosses the task 01 bar contract, so coordinate the shape rather than assuming a param exists.
+- The note screen's `reminder` bar action is a registered no-op stub, and `NoteBarState` has no reminder flag yet, so the bell always renders outline. Publishing reminder-enabled state for the filled bell icon is a joint task 06/09 contract extension (see tasks 05/06 notes).
