@@ -36,7 +36,6 @@ const MAPPING = {
   'folder': 'folder',
   'folder.badge.plus': 'create-new-folder',
   'square.and.pencil': 'edit-note',
-  'doc.text': 'description',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
 } as IconMapping;

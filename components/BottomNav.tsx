@@ -1,24 +1,52 @@
 import { usePathname, useRouter, type Href } from "expo-router";
-import { useMemo, useState, type ComponentProps } from "react";
+import {
+    createContext,
+    useContext,
+    useMemo,
+    useState,
+    type ComponentProps,
+    type ReactNode,
+} from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
-import Animated, { FadeIn, FadeOut, LinearTransition, useReducedMotion } from "react-native-reanimated";
+import {
+    KeyboardStickyView,
+    useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
+import Animated, {
+    FadeIn,
+    FadeOut,
+    SlideInLeft,
+    SlideInRight,
+    SlideOutLeft,
+    SlideOutRight,
+    interpolate,
+    useAnimatedStyle,
+    useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import {
-    CALENDAR_ACTIONS_KEY,
-    STATIC_NOTES_ACTIONS_KEY,
     folderActionsKey,
     noteActionsKey,
     useNavState,
 } from "@/components/nav/NavStateContext";
 import {
     NAV_ADD,
+    NAV_BAR_BUTTON_SIZE,
+    NAV_BAR_COMPACT_BUTTON_SIZE,
+    NAV_BAR_COMPACT_ICON_SIZE,
+    NAV_BAR_COMPACT_PADDING,
+    NAV_BAR_HORIZONTAL_MARGIN,
+    NAV_BAR_ICON_SIZE,
+    NAV_BAR_KEYBOARD_BOTTOM_MARGIN,
+    NAV_BAR_PADDING,
+    NAV_BAR_SLOT_COUNT,
     NAV_TABS,
     NAV_TEST_IDS,
     ROUTES,
     formatSaveStatus,
+    getBarBottomMargin,
     getNoteRouteId,
     goBackOrHome,
     resolveBarState,
@@ -27,7 +55,6 @@ import {
 } from "@/constants/nav";
 import { Colors } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/useColorScheme";
-import { useCompactKeyboard } from "@/hooks/useBarInsets";
 import { createUuid } from "@/utils/id";
 
 type IconName = ComponentProps<typeof IconSymbol>["name"];
@@ -43,7 +70,6 @@ const ACTION_META: Record<NavActionId, { label: string; icon: IconName }> = {
     "new-folder": { label: "New folder", icon: "folder.badge.plus" },
     "rename-folder": { label: "Rename folder", icon: "pencil" },
     "delete-folder": { label: "Delete folder", icon: "trash" },
-    "copy-static-note": { label: "Copy to my notes", icon: "doc.text" },
 };
 
 function actionsKeyFor(state: ResolvedBarState): string {
@@ -52,44 +78,128 @@ function actionsKeyFor(state: ResolvedBarState): string {
             return noteActionsKey(state.noteId);
         case "folder":
             return folderActionsKey(state.folderId);
-        case "static-notes":
-            return STATIC_NOTES_ACTIONS_KEY;
-        case "tabs":
-            return state.tabId === "calendar" ? CALENDAR_ACTIONS_KEY : "";
         default:
             return "";
     }
 }
 
-type BarButtonProps = {
+type BarProgress = { readonly value: number };
+
+const BarProgressContext = createContext<BarProgress | null>(null);
+
+function useBarProgress(): BarProgress {
+    const progress = useContext(BarProgressContext);
+    if (!progress) {
+        throw new Error("BottomNav slot rendered outside the bar animation provider");
+    }
+    return progress;
+}
+
+/** Shared slot/button sizing, half size while the keyboard is open. */
+function useBarSlotSizeStyle() {
+    const progress = useBarProgress();
+    return useAnimatedStyle(() => {
+        const size = interpolate(
+            progress.value,
+            [0, 1],
+            [NAV_BAR_BUTTON_SIZE, NAV_BAR_COMPACT_BUTTON_SIZE],
+        );
+        return { width: size, height: size };
+    });
+}
+
+function useBarIconScaleStyle() {
+    const progress = useBarProgress();
+    return useAnimatedStyle(() => {
+        const scale = interpolate(
+            progress.value,
+            [0, 1],
+            [1, NAV_BAR_COMPACT_ICON_SIZE / NAV_BAR_ICON_SIZE],
+        );
+        return { transform: [{ scale }] };
+    });
+}
+
+type BarSlotProps = {
+    children: ReactNode;
+};
+
+function BarSlot({ children }: BarSlotProps) {
+    const sizeStyle = useBarSlotSizeStyle();
+    return <Animated.View style={[styles.buttonSlot, sizeStyle]}>{children}</Animated.View>;
+}
+
+type TabButtonProps = {
     testID: string;
     label: string;
     icon: IconName;
     color: string;
+    selected: boolean;
+    selectedFillColor: string;
     onPress: () => void;
-    reducedMotion: boolean;
-    selected?: boolean;
-    showText?: boolean;
-    destructive?: boolean;
 };
 
-function BarButton({
+function TabButton({
     testID,
     label,
     icon,
     color,
-    onPress,
-    reducedMotion,
     selected,
-    showText = false,
-    destructive = false,
-}: BarButtonProps) {
+    selectedFillColor,
+    onPress,
+}: TabButtonProps) {
+    const iconStyle = useBarIconScaleStyle();
     return (
-        <Animated.View
-            entering={reducedMotion ? undefined : FadeIn}
-            exiting={reducedMotion ? undefined : FadeOut}
-            layout={reducedMotion ? undefined : LinearTransition}
-        >
+        <BarSlot>
+            <Pressable
+                testID={testID}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected }}
+                onPress={onPress}
+                hitSlop={8}
+                style={({ pressed }) => [
+                    styles.tabButton,
+                    selected ? { backgroundColor: selectedFillColor } : undefined,
+                    pressed ? styles.buttonPressed : undefined,
+                ]}
+            >
+                <Animated.View style={[styles.iconWrapper, iconStyle]}>
+                    <IconSymbol name={icon} size={NAV_BAR_ICON_SIZE} color={color} />
+                </Animated.View>
+            </Pressable>
+        </BarSlot>
+    );
+}
+
+type ActionButtonProps = {
+    testID: string;
+    label: string;
+    icon: IconName;
+    fillColor: string;
+    iconColor: string;
+    onPress: () => void;
+    selected?: boolean;
+    destructive?: boolean;
+};
+
+/**
+ * Filled circular action button used in the bar (back, edit, done, reminder,
+ * overflow, and folder actions). Tab buttons remain icon-only and unfilled.
+ */
+function ActionButton({
+    testID,
+    label,
+    icon,
+    fillColor,
+    iconColor,
+    onPress,
+    selected,
+    destructive = false,
+}: ActionButtonProps) {
+    const iconStyle = useBarIconScaleStyle();
+    return (
+        <BarSlot>
             <Pressable
                 testID={testID}
                 accessibilityRole="button"
@@ -98,8 +208,50 @@ function BarButton({
                 onPress={onPress}
                 hitSlop={8}
                 style={({ pressed }) => [
-                    styles.button,
-                    showText ? styles.buttonWithText : undefined,
+                    styles.actionButton,
+                    { backgroundColor: fillColor },
+                    pressed ? styles.buttonPressed : undefined,
+                ]}
+            >
+                <Animated.View style={[styles.iconWrapper, iconStyle]}>
+                    <IconSymbol
+                        name={icon}
+                        size={NAV_BAR_ICON_SIZE}
+                        color={destructive ? "#d33b3b" : iconColor}
+                    />
+                </Animated.View>
+            </Pressable>
+        </BarSlot>
+    );
+}
+
+type MenuItemButtonProps = {
+    testID: string;
+    label: string;
+    icon: IconName;
+    color: string;
+    onPress: () => void;
+    destructive?: boolean;
+};
+
+function MenuItemButton({
+    testID,
+    label,
+    icon,
+    color,
+    onPress,
+    destructive = false,
+}: MenuItemButtonProps) {
+    return (
+        <View style={styles.menuItemSlot}>
+            <Pressable
+                testID={testID}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                onPress={onPress}
+                hitSlop={8}
+                style={({ pressed }) => [
+                    styles.menuItemButton,
                     pressed ? styles.buttonPressed : undefined,
                 ]}
             >
@@ -108,30 +260,114 @@ function BarButton({
                     size={22}
                     color={destructive ? "#d33b3b" : color}
                 />
-                {showText ? (
-                    <Text
-                        numberOfLines={1}
-                        style={[
-                            styles.buttonText,
-                            { color: destructive ? "#d33b3b" : color },
-                        ]}
-                    >
-                        {label}
-                    </Text>
-                ) : null}
+                <Text
+                    numberOfLines={1}
+                    style={[
+                        styles.menuItemText,
+                        { color: destructive ? "#d33b3b" : color },
+                    ]}
+                >
+                    {label}
+                </Text>
             </Pressable>
-        </Animated.View>
+        </View>
     );
+}
+
+function BarSpacer() {
+    const sizeStyle = useBarSlotSizeStyle();
+    return <Animated.View style={[styles.buttonSlot, sizeStyle]} pointerEvents="none" />;
+}
+
+type AddButtonProps = {
+    onPress: () => void;
+    fillColor: string;
+    iconColor: string;
+};
+
+function AddButton({ onPress, fillColor, iconColor }: AddButtonProps) {
+    const iconStyle = useBarIconScaleStyle();
+    return (
+        <BarSlot>
+            <Pressable
+                testID={NAV_TEST_IDS.add}
+                accessibilityRole="button"
+                accessibilityLabel={NAV_ADD.label}
+                onPress={onPress}
+                hitSlop={8}
+                style={({ pressed }) => [
+                    styles.addButton,
+                    pressed ? styles.buttonPressed : undefined,
+                ]}
+            >
+                <View
+                    testID={NAV_TEST_IDS.addCircle}
+                    style={[styles.actionButton, { backgroundColor: fillColor }]}
+                >
+                    <Animated.View style={[styles.iconWrapper, iconStyle]}>
+                        <IconSymbol
+                            name={NAV_ADD.icon}
+                            size={NAV_BAR_ICON_SIZE}
+                            color={iconColor}
+                        />
+                    </Animated.View>
+                </View>
+            </Pressable>
+        </BarSlot>
+    );
+}
+
+type BarScene = ResolvedBarState["mode"];
+
+// Short duration keeps scene slides snappy without feeling choppy.
+const SLIDE_DURATION = 140;
+
+function enteringAnimationFor(scene: BarScene, animated: boolean) {
+    if (!animated) return undefined;
+    // Forward navigation (note/folder) slides in from the right; returning to
+    // the tabs slides in from the left, mirroring the outgoing scene. The row
+    // is keyed by scene, so tab switches and note view/edit changes do not
+    // remount or replay this animation (no flashing).
+    return (scene === "tabs" ? SlideInLeft : SlideInRight).duration(SLIDE_DURATION);
+}
+
+function exitingAnimationFor(scene: BarScene, animated: boolean) {
+    if (!animated) return undefined;
+    return (scene === "tabs" ? SlideOutLeft : SlideOutRight).duration(SLIDE_DURATION);
 }
 
 export function BottomNav() {
     const pathname = usePathname();
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const compact = useCompactKeyboard();
+    // Track the keyboard's own animation progress so shrinking/growing starts
+    // immediately as it begins opening/closing instead of waiting for
+    // `isVisible` to flip at the end of the transition.
+    const { progress: keyboardProgress } = useReanimatedKeyboardAnimation();
     const reducedMotion = useReducedMotion();
     const colorScheme = useColorScheme() ?? "light";
     const colors = Colors[colorScheme];
+    // Faint tinted fill behind the selected tab; theme tints are 6-digit hex.
+    const selectedTabFill = `${colors.tint}1F`;
+
+    const closedBottomMargin = getBarBottomMargin(insets.bottom);
+    const barSizeStyle = useAnimatedStyle(() => {
+        const padding = interpolate(
+            keyboardProgress.value,
+            [0, 1],
+            [NAV_BAR_PADDING, NAV_BAR_COMPACT_PADDING],
+        );
+        const marginBottom = interpolate(
+            keyboardProgress.value,
+            [0, 1],
+            [closedBottomMargin, NAV_BAR_KEYBOARD_BOTTOM_MARGIN],
+        );
+        return {
+            paddingHorizontal: padding,
+            paddingVertical: padding,
+            marginBottom,
+        };
+    });
 
     const { noteBarStates, getScreenActions } = useNavState();
     const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
@@ -142,20 +378,15 @@ export function BottomNav() {
         () => resolveBarState(pathname, noteBarState),
         [noteBarState, pathname],
     );
+    const scene = barState?.mode ?? null;
 
-    // The overflow menu is keyed by an identity that includes the route,
-    // bar kind, and keyboard mode. The bar stays
-    // mounted outside the Stack, so deriving openness from that identity —
-    // rather than resetting state in an effect — means a menu opened
-    // before a hardware/swipe-back exit can never match again on re-entry.
-    const routeKindKey = barState ? `${pathname}:${barState.kind}` : null;
-    const menuIdentity = routeKindKey ? `${routeKindKey}|${compact}` : null;
+    // The overflow menu is keyed by an identity that includes the route and
+    // bar kind. The bar stays mounted across screens and keyboard changes (no
+    // remount/fade flash); deriving openness from that identity means a menu
+    // opened before a route change no longer matches after navigation.
+    const menuIdentity = barState ? `${pathname}:${barState.kind}` : null;
 
-    if (!barState) {
-        return null;
-    }
-
-    if (compact && barState.mode === "tabs") {
+    if (!barState || !scene) {
         return null;
     }
 
@@ -184,24 +415,13 @@ export function BottomNav() {
         }
     };
 
-    const openNewNote = (folderId?: string | null) => {
-        router.push(ROUTES.newNote(createUuid(), folderId) as Href);
-    };
-
-    const actionSlot = barState.mode === "tabs" ? barState.actionSlot : null;
-    const actionSlotTab =
-        barState.mode === "tabs" && barState.tabId === "calendar" ? "calendar" : "files";
-
-    const handleActionSlot = () => {
-        if (!actionSlot) return;
-        if (actionSlot.route) {
-            router.push(actionSlot.route as Href);
-            return;
-        }
-        getScreenActions(CALENDAR_ACTIONS_KEY).today?.();
+    const createNote = () => {
+        closeMenu();
+        router.push(ROUTES.newNote(createUuid()) as Href);
     };
 
     const selectTab = (route: string) => {
+        closeMenu();
         if (pathname === route) return;
         router.replace(route as Href);
     };
@@ -211,44 +431,62 @@ export function BottomNav() {
         (barState.kind === "note-edit" || barState.kind === "new-note")
             ? formatSaveStatus(barState.saveState, barState.savedAt)
             : null;
+    const showSaveSlot =
+        barState.mode === "note" &&
+        (barState.kind === "note-edit" || barState.kind === "new-note");
 
-    const destructiveActions = barState.actions.filter(
-        (action) => action === "delete" || action === "delete-folder",
-    );
-    const compactEdit = compact && (barState.kind === "note-edit" || barState.kind === "new-note");
-    const secondaryActions: NavActionId[] = compactEdit
-        ? barState.actions.filter(
-              (action) =>
-                  action === "reminder" || action === "star" || action === "delete",
-          )
-        : destructiveActions;
+    // Fixed four-slot layout: extra actions live in the overflow menu and
+    // empty slots stay reserved so controls never shift width between states.
+    const secondaryActions: NavActionId[] =
+        barState.mode === "note"
+            ? barState.actions.filter((action) => {
+                  if (barState.kind === "note-view") {
+                      return action === "star" || action === "delete";
+                  }
+                  return (
+                      action === "reminder" || action === "star" || action === "delete"
+                  );
+              })
+            : barState.mode === "folder"
+              ? barState.actions.filter(
+                    (action) =>
+                        action === "rename-folder" || action === "delete-folder",
+                )
+              : [];
     const secondarySet = new Set<NavActionId>(secondaryActions);
     const primaryActions = barState.actions.filter(
         (action) => !secondarySet.has(action),
     );
+    const filledSlots =
+        primaryActions.length +
+        (showSaveSlot ? 1 : 0) +
+        (secondaryActions.length > 0 ? 1 : 0);
+    const spacerCount = Math.max(0, NAV_BAR_SLOT_COUNT - filledSlots);
 
-    const layoutTransition = reducedMotion ? undefined : LinearTransition;
+    const animated = !reducedMotion;
+    const entering = enteringAnimationFor(scene, animated);
+    const exiting = exitingAnimationFor(scene, animated);
 
     return (
-        <KeyboardStickyView style={styles.sticky} pointerEvents="box-none">
-            <View
-                testID={NAV_TEST_IDS.bar}
-                style={[
-                    styles.container,
-                    {
-                        marginBottom: compact ? 6 : Math.max(insets.bottom, 8),
-                        backgroundColor: colors.background,
-                        borderColor: colors.icon,
-                        shadowColor: "#000",
-                    },
-                ]}
-            >
+        <BarProgressContext.Provider value={keyboardProgress}>
+            <KeyboardStickyView style={styles.sticky} pointerEvents="box-none">
+                <Animated.View
+                    testID={NAV_TEST_IDS.bar}
+                    style={[
+                        styles.container,
+                        {
+                            backgroundColor: colors.background,
+                            borderColor: colors.icon,
+                            shadowColor: "#000",
+                        },
+                        barSizeStyle,
+                    ]}
+                >
                 {barState.mode !== "tabs" && menuOpen && secondaryActions.length > 0 ? (
                     <Animated.View
                         testID={NAV_TEST_IDS.menu}
-                        entering={reducedMotion ? undefined : FadeIn}
-                        exiting={reducedMotion ? undefined : FadeOut}
-                        layout={layoutTransition}
+                        entering={animated ? FadeIn : undefined}
+                        exiting={animated ? FadeOut : undefined}
                         style={[
                             styles.menu,
                             { backgroundColor: colors.background, borderColor: colors.icon },
@@ -257,17 +495,15 @@ export function BottomNav() {
                         {secondaryActions.map((action) => {
                             const meta = ACTION_META[action];
                             return (
-                                <BarButton
+                                <MenuItemButton
                                     key={action}
                                     testID={NAV_TEST_IDS.action(action)}
                                     label={meta.label}
                                     icon={meta.icon}
                                     color={colors.text}
-                                    reducedMotion={reducedMotion}
                                     destructive={
                                         action === "delete" || action === "delete-folder"
                                     }
-                                    showText
                                     onPress={() => runAction(action)}
                                 />
                             );
@@ -275,177 +511,202 @@ export function BottomNav() {
                     </Animated.View>
                 ) : null}
 
-                <Animated.View layout={layoutTransition} style={styles.row}>
-                    {barState.mode === "tabs" && !compact ? (
+                <View style={styles.rowClip}>
+                    <Animated.View
+                        key={scene}
+                        testID={NAV_TEST_IDS.row}
+                        entering={entering}
+                        exiting={exiting}
+                        style={styles.row}
+                    >
+                        {barState.mode === "tabs" ? (
                         <>
-                            <View style={styles.group}>
-                                {NAV_TABS.map((tab) => {
-                                    const active = barState.tabId === tab.id;
-                                    return (
-                                        <BarButton
-                                            key={tab.id}
-                                            testID={NAV_TEST_IDS.tab(tab.id)}
-                                            label={tab.label}
-                                            icon={active ? tab.icon : tab.iconOutline}
-                                            color={active ? colors.tint : colors.icon}
-                                            selected={active}
-                                            showText
-                                            reducedMotion={reducedMotion}
-                                            onPress={() => selectTab(tab.route)}
-                                        />
-                                    );
-                                })}
-                            </View>
-                            <View style={styles.group}>
-                                {barState.showAdd ? (
-                                    <BarButton
-                                        testID={NAV_TEST_IDS.add}
-                                        label={NAV_ADD.label}
-                                        icon={NAV_ADD.icon}
-                                        color={colors.tint}
-                                        reducedMotion={reducedMotion}
-                                        onPress={() => openNewNote()}
+                            {NAV_TABS.map((tab) => {
+                                const active = barState.tabId === tab.id;
+                                return (
+                                    <TabButton
+                                        key={tab.id}
+                                        testID={NAV_TEST_IDS.tab(tab.id)}
+                                        label={tab.label}
+                                        icon={active ? tab.icon : tab.iconOutline}
+                                        color={active ? colors.tint : colors.icon}
+                                        selected={active}
+                                        selectedFillColor={selectedTabFill}
+                                        onPress={() => selectTab(tab.route)}
                                     />
-                                ) : null}
-                                {actionSlot ? (
-                                    <BarButton
-                                        testID={NAV_TEST_IDS.actionSlot(actionSlotTab)}
-                                        label={actionSlot.label}
-                                        icon={actionSlot.icon}
-                                        color={colors.icon}
-                                        reducedMotion={reducedMotion}
-                                        onPress={handleActionSlot}
-                                    />
-                                ) : null}
-                            </View>
+                                );
+                            })}
+                            <AddButton
+                                fillColor={colors.tint}
+                                iconColor={colors.background}
+                                onPress={createNote}
+                            />
                         </>
                     ) : (
-                        <View style={styles.group}>
+                        <>
                             {primaryActions.map((action) => {
                                 const meta = ACTION_META[action];
                                 return (
-                                    <BarButton
+                                    <ActionButton
                                         key={action}
                                         testID={NAV_TEST_IDS.action(action)}
                                         label={meta.label}
                                         icon={meta.icon}
-                                        color={colors.text}
-                                        reducedMotion={reducedMotion}
+                                        fillColor={colors.tint}
+                                        iconColor={colors.background}
                                         onPress={() => runAction(action)}
                                     />
                                 );
                             })}
-                            {saveStatusText ? (
-                                <Animated.View
-                                    entering={reducedMotion ? undefined : FadeIn}
-                                    exiting={reducedMotion ? undefined : FadeOut}
-                                    layout={layoutTransition}
-                                >
-                                    {barState.mode === "note" && barState.saveState === "error" ? (
-                                        <Pressable
-                                            testID={NAV_TEST_IDS.saveStatus}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={saveStatusText}
-                                            onPress={() => getScreenActions(actionKey).retry?.()}
-                                            style={styles.saveStatus}
-                                        >
+                            {showSaveSlot ? (
+                                <View style={styles.saveSlot}>
+                                    {saveStatusText ? (
+                                        barState.mode === "note" &&
+                                        barState.saveState === "error" ? (
+                                            <Pressable
+                                                testID={NAV_TEST_IDS.saveStatus}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={saveStatusText}
+                                                onPress={() =>
+                                                    getScreenActions(actionKey).retry?.()
+                                                }
+                                                style={styles.saveStatusButton}
+                                            >
+                                                <Text
+                                                    numberOfLines={1}
+                                                    style={[
+                                                        styles.saveStatusText,
+                                                        { color: "#d33b3b" },
+                                                    ]}
+                                                >
+                                                    {saveStatusText}
+                                                </Text>
+                                            </Pressable>
+                                        ) : (
                                             <Text
+                                                testID={NAV_TEST_IDS.saveStatus}
+                                                accessibilityLabel={saveStatusText}
                                                 numberOfLines={1}
                                                 style={[
                                                     styles.saveStatusText,
-                                                    { color: "#d33b3b" },
+                                                    { color: colors.icon },
                                                 ]}
                                             >
                                                 {saveStatusText}
                                             </Text>
-                                        </Pressable>
-                                    ) : (
-                                        <Text
-                                            testID={NAV_TEST_IDS.saveStatus}
-                                            accessibilityLabel={saveStatusText}
-                                            numberOfLines={1}
-                                            style={[
-                                                styles.saveStatusText,
-                                                styles.saveStatus,
-                                                { color: colors.icon },
-                                            ]}
-                                        >
-                                            {saveStatusText}
-                                        </Text>
-                                    )}
-                                </Animated.View>
+                                        )
+                                    ) : null}
+                                </View>
                             ) : null}
-                            {secondaryActions.length > 0 && barState.mode !== "tabs" ? (
-                                <BarButton
+                            {secondaryActions.length > 0 ? (
+                                <ActionButton
                                     testID={NAV_TEST_IDS.more}
                                     label="More options"
                                     icon="ellipsis"
-                                    color={colors.text}
-                                    reducedMotion={reducedMotion}
+                                    fillColor={colors.tint}
+                                    iconColor={colors.background}
                                     selected={menuOpen}
                                     onPress={() =>
                                         setOpenMenuKey(menuOpen ? null : menuIdentity)
                                     }
                                 />
                             ) : null}
-                        </View>
+                            {Array.from({ length: spacerCount }, (_, index) => (
+                                <BarSpacer key={`spacer-${index}`} />
+                            ))}
+                        </>
                     )}
+                    </Animated.View>
+                </View>
                 </Animated.View>
-            </View>
-        </KeyboardStickyView>
+            </KeyboardStickyView>
+        </BarProgressContext.Provider>
     );
 }
 
 const styles = StyleSheet.create({
     sticky: {
         position: "absolute",
-        left: 12,
-        right: 12,
+        left: NAV_BAR_HORIZONTAL_MARGIN,
+        right: NAV_BAR_HORIZONTAL_MARGIN,
         bottom: 0,
         zIndex: 20,
         elevation: 20,
     },
     container: {
         borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 22,
-        paddingHorizontal: 8,
-        paddingVertical: 6,
+        borderRadius: 999,
         shadowOpacity: 0.16,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 4 },
         elevation: 8,
     },
+    /**
+     * Clips the scene slide to the capsule so exiting/entering buttons can
+     * never render outside the floating bar. The overflow menu sits outside
+     * this clip so it can still open above the bar.
+     */
+    rowClip: {
+        width: "100%",
+        overflow: "hidden",
+        borderRadius: NAV_BAR_BUTTON_SIZE / 2,
+    },
     row: {
+        width: "100%",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        gap: 4,
     },
-    group: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-    },
-    button: {
-        minWidth: 42,
-        minHeight: 44,
-        paddingHorizontal: 8,
+    buttonSlot: {
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 14,
     },
-    buttonWithText: {
-        minWidth: 58,
-        paddingHorizontal: 6,
-        gap: 2,
+    menuItemSlot: {
+        alignSelf: "stretch",
+    },
+    iconWrapper: {
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    /** Fills the animated slot/button footprint, icon-only. */
+    tabButton: {
+        width: "100%",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 999,
     },
     buttonPressed: {
         opacity: 0.6,
     },
-    buttonText: {
-        fontSize: 10,
+    /** Filled circular action button (+ and bar actions share this style). */
+    actionButton: {
+        width: "100%",
+        height: "100%",
+        borderRadius: 999,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    /** Same footprint as every other bar button so all slots stay even. */
+    addButton: {
+        width: "100%",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    menuItemButton: {
+        width: "100%",
+        minHeight: 44,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 8,
+        borderRadius: 12,
+    },
+    menuItemText: {
+        fontSize: 13,
         fontWeight: "600",
-        maxWidth: 88,
+        flexShrink: 1,
     },
     menu: {
         alignSelf: "flex-end",
@@ -455,15 +716,24 @@ const styles = StyleSheet.create({
         marginBottom: 6,
         minWidth: 170,
     },
-    saveStatus: {
-        minHeight: 44,
-        paddingHorizontal: 6,
+    saveSlot: {
+        width: 66,
+        minWidth: 0,
         alignItems: "center",
         justifyContent: "center",
+    },
+    saveStatusButton: {
+        width: "100%",
+        minHeight: 44,
+        paddingHorizontal: 4,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 18,
     },
     saveStatusText: {
         fontSize: 12,
         fontWeight: "600",
+        textAlign: "center",
     },
 });
 

@@ -19,7 +19,6 @@ export default function RootLayout() {
                             <Stack.Screen name="settings" options={{ headerShown: false, animation: "none" }} />
                             <Stack.Screen name="note/[id]" options={{ headerShown: false }} />
                             <Stack.Screen name="folder/[id]" options={{ headerShown: false }} />
-                            <Stack.Screen name="static-notes" options={{ headerShown: false }} />
                         </Stack>
                         <BottomNav />
                     </View>

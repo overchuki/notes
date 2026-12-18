@@ -6,7 +6,9 @@ import {
     NAV_BAR_COMPACT_HEIGHT,
     NAV_BAR_CONTENT_EXTRA,
     NAV_BAR_HEIGHT,
+    NAV_BAR_KEYBOARD_BOTTOM_MARGIN,
     NAV_BAR_MARGIN,
+    getBarBottomMargin,
 } from "@/constants/nav";
 import { useBarInsets } from "@/hooks/useBarInsets";
 
@@ -44,7 +46,7 @@ describe("useBarInsets", () => {
         setKeyboardVisible(false);
     });
 
-    it("uses the full bar height plus the bottom inset when the keyboard is hidden", async () => {
+    it("uses the full bar height plus the bottom offset when the keyboard is hidden", async () => {
         setKeyboardVisible(false);
         const { result } = await renderInsets();
 
@@ -53,18 +55,25 @@ describe("useBarInsets", () => {
         expect(result.current.bottom).toBe(34);
         expect(result.current.barHeight).toBe(NAV_BAR_HEIGHT);
         expect(result.current.screenBottomPadding).toBe(
-            NAV_BAR_HEIGHT + NAV_BAR_MARGIN + NAV_BAR_CONTENT_EXTRA + 34,
+            NAV_BAR_HEIGHT +
+                NAV_BAR_MARGIN +
+                NAV_BAR_CONTENT_EXTRA +
+                getBarBottomMargin(34),
         );
     });
 
-    it("uses the compact bar and does not double-count the bottom inset when the keyboard is open", async () => {
+    it("halves the bar height and uses a minimal offset when the keyboard is open", async () => {
         setKeyboardVisible(true);
         const { result } = await renderInsets();
 
         expect(result.current.compact).toBe(true);
         expect(result.current.barHeight).toBe(NAV_BAR_COMPACT_HEIGHT);
+        expect(result.current.barHeight).toBe(NAV_BAR_HEIGHT / 2);
         expect(result.current.screenBottomPadding).toBe(
-            NAV_BAR_COMPACT_HEIGHT + NAV_BAR_MARGIN + NAV_BAR_CONTENT_EXTRA,
+            NAV_BAR_COMPACT_HEIGHT +
+                NAV_BAR_MARGIN +
+                NAV_BAR_CONTENT_EXTRA +
+                NAV_BAR_KEYBOARD_BOTTOM_MARGIN,
         );
     });
 });

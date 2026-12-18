@@ -73,7 +73,7 @@ function NoteScreenContent() {
                 // button; unreachable until auto-save publishes `error`.
             },
             reminder: () => {
-                // TASK 09: open reminder picker / toggle reminder.
+                // TASK 10: open reminder picker / toggle reminder.
             },
             star: () => {
                 // TASK 05/06: partial update of `important` so editor snapshots cannot overwrite it.

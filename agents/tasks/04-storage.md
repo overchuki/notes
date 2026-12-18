@@ -8,7 +8,7 @@ Schema requirements from task 00:
 - `folders`: `id` (UUID text), `name`, `parentId` (nullable self-FK), `createdAt`, `updatedAt`.
 - Indexes on `notes.folderId`, `notes.reminderAt`, and `folders.parentId`.
 - Migrations/versioning; the app has no existing data, but future schema changes must be additive.
-- Folder deletion is app-level: empty folders delete normally; non-empty folders require an explicit override and cascade-delete descendant folders/notes in a transaction. Return the deleted note IDs so task 09 can cancel their notifications and task 08 can refresh the widget.
+- Folder deletion is app-level: empty folders delete normally; non-empty folders require an explicit override and cascade-delete descendant folders/notes in a transaction. Return the deleted note IDs so task 10 can cancel their notifications and task 09 can refresh the widget.
 - IDs are generated with `expo-crypto`’s `randomUUID` (task 05 can own the helper).
 - No soft delete/trash.
 - Web is best-effort; if SQLite-on-web is not practical, document the fallback rather than blocking mobile.
@@ -38,3 +38,12 @@ Use `expo-sqlite` (and `expo-crypto` for IDs) via `npx expo install`. Keep query
 
 - `utils/id.ts` (`createUuid`) is an interim helper from the task 01 shell: it uses `crypto.randomUUID` when available and otherwise falls back to `Math.random`. Replace it with `expo-crypto`'s `randomUUID` here and delete the fallback (call sites in `BottomNav` and the folder screen keep the same API, or update them). `__tests__/foundations/id-test.ts` covers UUID format/uniqueness including the fallback branch — update that test when swapping the implementation.
 - The note/folder delete confirmations in the task 01 stub screens are intentional no-ops after confirmation (they must not navigate away and fake a deletion). Wire them to the model's delete/cascade operations here/from tasks 06–07, and only navigate back after the model delete and snapshot refresh have committed.
+
+## Open scoping questions
+
+1. Cloud sync: is sync in scope at all now, or deferred? If yes, which backend (none, expo-cloud, Supabase)?
+2. SQLite on web: acceptable to have no persistence on web (documented fallback), or must web have a store?
+3. Migration/versioning strategy: how many versions, and what does "additive only" mean concretely?
+4. Database identity/name and version number (e.g., `expo-sqlite` openDatabase options)?
+5. Cascade delete transaction: on failure, is the transaction rolled back and the error surfaced to the UI?
+6. Full-snapshot read contract: what happens when the snapshot read fails (throws; UI shows a retry state)?

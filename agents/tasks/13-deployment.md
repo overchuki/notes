@@ -96,3 +96,11 @@ Keep signing secrets in GitHub Environments or EAS credentials, never in the rep
 - Localization beyond English unless requested.
 - Remote push notifications (local reminders are the current scope).
 - Web deployment; mobile stores are the target.
+
+## Open scoping questions
+
+1. Store submission: EAS Submit vs Fastlane (EAS default confirmed)?
+2. Store accounts/credentials availability (Apple $99/year, Play $25 — accounts exist?)?
+3. Privacy policy URL and support contact — values?
+4. Rollout strategy details (staged percentages, halt plan).
+5. OTA policy details (which native/config changes force a new store build).

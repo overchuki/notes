@@ -11,9 +11,7 @@ import {
 
 import type { NavActionId, NoteBarState } from "@/constants/nav";
 
-export type BarActionHandlers = Partial<
-    Record<NavActionId | "retry" | "today", () => void>
->;
+export type BarActionHandlers = Partial<Record<NavActionId | "retry", () => void>>;
 
 type NavStateContextValue = {
     noteBarStates: Record<string, NoteBarState>;
@@ -124,9 +122,6 @@ export function noteActionsKey(noteId: string): string {
 export function folderActionsKey(folderId: string): string {
     return `folder:${folderId}`;
 }
-
-export const STATIC_NOTES_ACTIONS_KEY = "static-notes";
-export const CALENDAR_ACTIONS_KEY = "calendar";
 
 /** Register bar action handlers for the currently mounted screen. */
 export function useRegisterScreenActions(key: string, actions: BarActionHandlers): void {

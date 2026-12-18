@@ -6,26 +6,24 @@ appId: com.overchuki.notes
     id: "files-screen"
 - assertVisible:
     id: "nav-tab-files"
+- assertVisible:
+    id: "nav-add"
 - tapOn:
     id: "nav-tab-calendar"
 - assertVisible:
     id: "calendar-screen"
+- assertVisible:
+    id: "nav-add"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:
     id: "settings-screen"
 - assertVisible:
     id: "settings-theme-toggle"
+- assertVisible:
+    id: "nav-add"
 - tapOn:
     id: "nav-tab-files"
-- assertVisible:
-    id: "files-screen"
-- tapOn:
-    id: "nav-action-slot-files"
-- assertVisible:
-    id: "static-notes-screen"
-- tapOn:
-    id: "nav-action-back"
 - assertVisible:
     id: "files-screen"
 - tapOn:

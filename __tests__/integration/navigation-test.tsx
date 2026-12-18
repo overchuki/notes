@@ -47,20 +47,28 @@ describe("navigation shell routes", () => {
         expect(screen.getByTestId(NAV_TEST_IDS.bar)).toBeOnTheScreen();
     });
 
-    it("replaces between tabs without growing the stack", async () => {
+    it("replaces between tabs without growing the stack and keeps four slots including + everywhere", async () => {
         const router = await renderRouter("./app", { initialUrl: "/" });
         const initialRouteCount = router.getRouterState()?.routes.length;
+
+        expect(screen.getByTestId(NAV_TEST_IDS.add)).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.row).children).toHaveLength(4);
 
         await press(NAV_TEST_IDS.tab("calendar"));
         await waitFor(() => expect(router.getPathname()).toBe("/calendar"));
         expect(router.getRouterState()?.routes.length).toBe(initialRouteCount);
         expect(await screen.findByTestId("calendar-screen")).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.add)).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.row).children).toHaveLength(4);
+        expect(screen.queryByText("Today")).toBeNull();
 
         await press(NAV_TEST_IDS.tab("settings"));
         await waitFor(() => expect(router.getPathname()).toBe("/settings"));
         expect(router.getRouterState()?.routes.length).toBe(initialRouteCount);
         expect(await screen.findByTestId("settings-screen")).toBeOnTheScreen();
         expect(screen.getByTestId("settings-theme-toggle")).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.add)).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.row).children).toHaveLength(4);
     });
 
     it("falls back safely to / when back is pressed on a deep link", async () => {
@@ -75,28 +83,12 @@ describe("navigation shell routes", () => {
         expect(await screen.findByTestId("files-screen")).toBeOnTheScreen();
     });
 
-    it("opens the Files action slot into /static-notes", async () => {
-        const router = await renderRouter("./app", { initialUrl: "/" });
+    it("does not register a /static-notes route", async () => {
+        const router = await renderRouter("./app", { initialUrl: "/static-notes" });
 
-        await press(NAV_TEST_IDS.actionSlot("files"));
-        await waitFor(() => expect(router.getPathname()).toBe("/static-notes"));
-        expect(await screen.findByTestId("static-notes-screen")).toBeOnTheScreen();
-        expect(screen.getByTestId(NAV_TEST_IDS.action("copy-static-note"))).toBeOnTheScreen();
-
-        // Task 10 stub is registered: pressing copy is a harmless no-op for now.
-        await press(NAV_TEST_IDS.action("copy-static-note"));
         expect(router.getPathname()).toBe("/static-notes");
-    });
-
-    it("static-notes back returns to Files", async () => {
-        const router = await renderRouter("./app", { initialUrl: "/" });
-
-        await press(NAV_TEST_IDS.actionSlot("files"));
-        await waitFor(() => expect(router.getPathname()).toBe("/static-notes"));
-
-        await press(NAV_TEST_IDS.action("back"));
-        await waitFor(() => expect(router.getPathname()).toBe("/"));
-        expect(await screen.findByTestId("files-screen")).toBeOnTheScreen();
+        expect(screen.queryByTestId(NAV_TEST_IDS.bar)).toBeNull();
+        expect(screen.queryByTestId("static-notes-screen")).toBeNull();
     });
 
     it("falls back safely to / when folder back is pressed on a deep link", async () => {
@@ -109,22 +101,15 @@ describe("navigation shell routes", () => {
         expect(await screen.findByTestId("files-screen")).toBeOnTheScreen();
     });
 
-    it("calendar action slot press is wired (task 09 stub) and stays on Calendar", async () => {
-        const router = await renderRouter("./app", { initialUrl: "/calendar" });
-
-        await press(NAV_TEST_IDS.actionSlot("calendar"));
-        expect(router.getPathname()).toBe("/calendar");
-        expect(await screen.findByTestId("calendar-screen")).toBeOnTheScreen();
-    });
-
-    it("add button pushes a new note (UUID, new=1) and back returns to Files", async () => {
+    it("+ immediately pushes a new note (UUID, new=1); back returns to Files", async () => {
         const router = await renderRouter("./app", { initialUrl: "/" });
 
         await press(NAV_TEST_IDS.add);
         await waitFor(() => expect(router.getPathname()).toMatch(UUID_NOTE_PATH));
         expect(await screen.findByTestId("note-screen")).toBeOnTheScreen();
-        // New unsaved note: edit mode with only back in the bar.
+        // New unsaved note: back + save slot with the remaining slots reserved.
         expect(screen.getByTestId(NAV_TEST_IDS.action("back"))).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.row).children).toHaveLength(4);
         expect(screen.queryByTestId(NAV_TEST_IDS.action("done"))).toBeNull();
 
         await press(NAV_TEST_IDS.action("back"));
@@ -132,7 +117,7 @@ describe("navigation shell routes", () => {
         expect(await screen.findByTestId("files-screen")).toBeOnTheScreen();
     });
 
-    it("add from Calendar pushes (does not replace) so back returns to Calendar", async () => {
+    it("+ from Calendar pushes (does not replace) so back returns to Calendar", async () => {
         const router = await renderRouter("./app", { initialUrl: "/calendar" });
 
         await press(NAV_TEST_IDS.add);
@@ -142,6 +127,18 @@ describe("navigation shell routes", () => {
         await press(NAV_TEST_IDS.action("back"));
         await waitFor(() => expect(router.getPathname()).toBe("/calendar"));
         expect(await screen.findByTestId("calendar-screen")).toBeOnTheScreen();
+    });
+
+    it("+ from Settings pushes (does not replace) so back returns to Settings", async () => {
+        const router = await renderRouter("./app", { initialUrl: "/settings" });
+
+        await press(NAV_TEST_IDS.add);
+        await waitFor(() => expect(router.getPathname()).toMatch(UUID_NOTE_PATH));
+        expect(await screen.findByTestId("note-screen")).toBeOnTheScreen();
+
+        await press(NAV_TEST_IDS.action("back"));
+        await waitFor(() => expect(router.getPathname()).toBe("/settings"));
+        expect(await screen.findByTestId("settings-screen")).toBeOnTheScreen();
     });
 
     it("folder new-note pushes /note/<uuid>?new=1&folderId=<id> and back returns to the folder", async () => {
@@ -204,12 +201,15 @@ describe("navigation shell routes", () => {
         expect(router.getPathname()).toBe("/note/new-note");
     });
 
-    it("renders the folder stub and its route", async () => {
+    it("renders the folder stub with four slots and its route", async () => {
         const router = await renderRouter("./app", { initialUrl: "/folder/folder-1" });
 
         expect(await screen.findByTestId("folder-screen")).toBeOnTheScreen();
         expect(await screen.findByTestId(NAV_TEST_IDS.action("new-note"))).toBeOnTheScreen();
         expect(screen.getByTestId(NAV_TEST_IDS.action("new-folder"))).toBeOnTheScreen();
+        expect(screen.getByTestId(NAV_TEST_IDS.row).children).toHaveLength(4);
+        expect(screen.queryByTestId(NAV_TEST_IDS.action("rename-folder"))).toBeNull();
+        await press(NAV_TEST_IDS.more);
         expect(screen.getByTestId(NAV_TEST_IDS.action("rename-folder"))).toBeOnTheScreen();
         expect(router.getPathname()).toBe("/folder/folder-1");
     });
@@ -220,9 +220,11 @@ describe("navigation shell routes", () => {
             const router = await renderRouter("./app", { initialUrl: "/note/note-1" });
             expect(await screen.findByTestId("note-screen")).toBeOnTheScreen();
 
-            // Star/reminder stubs are registered (task 05/06/09): harmless presses.
-            await press(NAV_TEST_IDS.action("star"));
+            // Reminder is visible; star lives in the overflow menu. Both are
+            // registered stubs (task 05/06/10): harmless presses.
             await press(NAV_TEST_IDS.action("reminder"));
+            await press(NAV_TEST_IDS.more);
+            await press(NAV_TEST_IDS.action("star"));
             expect(router.getPathname()).toBe("/note/note-1");
 
             await press(NAV_TEST_IDS.more);
@@ -248,6 +250,7 @@ describe("navigation shell routes", () => {
 
             // New-folder/rename modals are task 05/07; stubs are harmless presses.
             await press(NAV_TEST_IDS.action("new-folder"));
+            await press(NAV_TEST_IDS.more);
             await press(NAV_TEST_IDS.action("rename-folder"));
             expect(router.getPathname()).toBe("/folder/folder-1");
 

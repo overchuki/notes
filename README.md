@@ -8,10 +8,11 @@ The task plan and decisions live in `agents/AGENT.md` and `agents/tasks/`.
 
 Current decisions:
 
-- Root Stack plus a custom floating bottom bar (no native tab navigator).
+- Root Stack plus a fully rounded custom floating bottom bar with a fixed four-slot layout; every icon-only button shares the same circular size, the selected tab gets a faint filled circle, action/+ buttons are filled, and + creates a new note immediately from any tab (no native tab navigator). When the keyboard is open the same buttons stay visible while the bar smoothly animates to half height with a minimal bottom offset.
+- Styling is bare `StyleSheet` plus design tokens (no NativeWind/Tailwind); the template's `Themed*` components are replaced by token-based primitives; themes are defined as 5 colors with light and dark mode versions (task 02).
 - One note screen at `/note/[id]`: new notes start in edit mode, existing notes start in view mode.
 - Folders are a separate table with nested folders and stable IDs (`/folder/[id]`).
-- A real Calendar tab, a static notes route from the Files action slot, and a Settings tab.
+- A real Calendar tab and a Settings tab.
 - Local SQLite storage is planned in task 04; nothing is persisted yet.
 - Notes are listed/opened only after a successful load; missing or unreadable records route to Files and refresh the local notes/folders snapshot.
 - `react-native-keyboard-controller` handles the floating bar/editor keyboard behavior.
@@ -43,7 +44,7 @@ When implemented, artifacts would be downloaded from the workflow run's **Artifa
 
 Local iOS builds require macOS + Xcode. Local Android builds require a JDK and Android SDK; this Linux environment currently has neither.
 
-Not implemented yet: styling system, drag support, storage/CRUD, widget, reminders/calendar, static notes, and Settings. See the task files for scope.
+Not implemented yet: styling system, drag support, storage/CRUD, widget, reminders/calendar, and Settings. See the task files for scope.
 
 # Welcome to your Expo app
 

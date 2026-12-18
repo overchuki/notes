@@ -11,17 +11,17 @@ Project baseline: Expo SDK 58, expo-router, React Native 0.88, React 19.3. `reac
 | Route | File | Screen / mode | Purpose | Owner |
 |---|---|---|---|---|
 | `/` | `app/index.tsx` | Files tab | list notes and folders | 01 / 07 |
-| `/calendar` | `app/calendar.tsx` | Calendar tab | real calendar view + reminders for the selected day | 09 |
+| `/calendar` | `app/calendar.tsx` | Calendar tab | real calendar view + reminders for the selected day | 10 |
 | `/settings` | `app/settings.tsx` | Settings tab | theme, defaults, about | 11 |
 | `/note/[id]` | `app/note/[id].tsx` | Note screen (`view` or `edit`) | one screen for new and existing notes | 01 / 06 |
 | `/folder/[id]` | `app/folder/[id].tsx` | Folder view | notes and subfolders inside a folder | 07 |
-| `/static-notes` | `app/static-notes.tsx` | Static notes | read-only sample notes, opened from the Files action slot | 10 |
 
-There is **no** `/note` create route, no `/notes/[id]` detail route, no `/note/[id]/edit` route, and no `/folders/[...path]` catch-all. The note screen is one route with two modes.
+There is **no** `/note` create route, no `/notes/[id]` detail route, no `/note/[id]/edit` route, no `/folders/[...path]` catch-all, and no `/static-notes` route. The note screen is one route with two modes.
 
 ### New-note flow
 
-- The add button generates a UUID (task 04/05 use `expo-crypto`'s `randomUUID`) and navigates to `/note/<uuid>?new=1`.
+- The bar’s **+** button creates a new note immediately: it generates a UUID (task 04/05 use `expo-crypto`'s `randomUUID`) and navigates to `/note/<uuid>?new=1`. It is available as the fourth slot on all tab pages, including Settings and Calendar.
+- Root folder creation lives in the Files tab content (task 07), not in the bar. Inside a folder, the folder view’s explicit **New note in folder** and **New folder** actions remain available.
 - When adding from a folder, append `&folderId=<folderId>`; the new note is created in that folder. If the folder is gone, fall back to the root.
 - A new note starts in **edit mode**.
 - An existing note (`/note/<id>` without `new=1`) starts in **view mode**.
@@ -69,7 +69,7 @@ export type Note = {
 
 - `content` is the canonical field name. “Description” is not used in code or docs.
 - `important` belongs to the note model and is toggled by the bar’s star action.
-- `reminderAt` plus `reminderNotificationId` are the reminder contract for task 09.
+- `reminderAt` plus `reminderNotificationId` are the reminder contract for task 10.
 - No soft delete / trash. Delete is permanent after confirmation.
 - UUIDs are URL-safe and stable for deep links, widgets, and notifications.
 - `loadNote` is the existence check: it returns `Promise<Note | null>` (`null` = missing; thrown error = read failure) and never fabricates a note.
@@ -98,35 +98,43 @@ export type Folder = {
     - Empty folder: normal confirmation, then delete.
     - Non-empty folder: **blocked by default** with a clear message.
     - Override (“Delete anyway”): cascade-delete all descendant folders and notes after a strong confirmation showing the counts. This is destructive and cannot be undone.
-    - Cascade deletion must cancel reminders for every deleted note (task 09) and refresh the widget/lists (task 08/07).
+    - Cascade deletion must cancel reminders for every deleted note (task 10) and refresh the widget/lists (task 09/07).
 - A folder that no longer exists redirects to `/` with a short message and refreshes the full notes/folders snapshot; deleted folder contents are not selectable.
 
 ## Navigation state machine
 
 The bottom bar is the entire navigation/action surface. Native Stack headers are hidden. The bar reads the current route and a note-screen context, then renders one of these states:
 
-| State | Contents |
+| State | Four fixed slots |
 |---|---|
-| Tabs — Files (`/`) | Files / Calendar / Settings tabs, add button, Files action slot (static notes) |
-| Tabs — Calendar (`/calendar`) | tabs, add button, calendar action slot (today) |
-| Tabs — Settings (`/settings`) | tabs only; no add button, no action slot |
-| Note — view (`/note/[id]`) | back, edit, reminder, star, 3-dot (delete) |
-| Note — edit (`/note/[id]`, existing) | back (save + exit), done/check (save + switch to view), save status, reminder, star, 3-dot (delete) |
-| Note — edit (new, before first save) | back, save status; after first save reveal done/reminder/star/3-dot with a transition |
-| Folder (`/folder/[id]`) | back, new note in folder, new folder, rename folder, 3-dot (delete folder) |
-| Static notes (`/static-notes`) | back, optional “copy to my notes” |
+| Tabs — Files (`/`) | Files / Calendar / Settings tabs, + (new note) |
+| Tabs — Calendar (`/calendar`) | Files / Calendar / Settings tabs, + (new note) |
+| Tabs — Settings (`/settings`) | Files / Calendar / Settings tabs, + (new note) |
+| Note — view (`/note/[id]`) | back, edit, reminder, 3-dot (star, delete) |
+| Note — edit (`/note/[id]`, existing) | back (save + exit), done/check (save + switch to view), save status, 3-dot (reminder, star, delete) |
+| Note — edit (new, before first save) | back, save status, two reserved slots; after first save reveal done + 3-dot (reminder, star, delete) |
+| Folder (`/folder/[id]`) | back, new note in folder, new folder, 3-dot (rename folder, delete folder) |
 
 Rules:
 
+- The floating bar is a fully rounded pill/capsule (`borderRadius` at least half its height, e.g. `999`).
+- The bar always reserves **four equal-width slots** to prevent layout shifts between routes/states. **Every button has the same circular size and is centered in its slot**, so the left/right edge padding stays even and nav/note bars keep the same height; extra actions go into the 3-dot overflow menu.
+- **Action buttons are filled circular buttons** (tint-colored filled circle with contrasting icon), including back, edit, done, reminder, more, folder actions, and +. Tab buttons are also icon-only, unfilled, with a **faint filled circle behind the selected tab**. There is no text under any bar button.
+- The + button uses the same size and filled circular style around `plus` with no label underneath. It never expands the bar and has no submenu; tapping it creates a new note immediately from any tab, including Settings and Calendar.
+- The bar is narrower and taller with reduced padding (`NAV_BAR_PADDING = 6`, 52pt buttons, 26pt icons, height 64pt), uniform on all sides. The outer buttons are inset by that same padding from the rounded ends, so each outer circle has even padding around its edge.
+- The bar sits slightly farther from the bottom (`NAV_BAR_BOTTOM_OFFSET = 8` added to the bottom safe-area inset, via `getBarBottomMargin`). When the keyboard is open, the same buttons stay visible while the bar interpolates with keyboard animation progress to half height (32pt from 64pt), scaling padding/buttons/icons by half and using a minimal 4pt bottom offset; the transition starts immediately on keyboard move in both directions.
+- Scene slide animations are clipped inside the bar content, so buttons never leak outside the floating capsule; the overflow menu remains outside the clip so it can open upward.
+- There are no bar action slots (the calendar’s Today control belongs in Calendar screen content, task 10) and no static-notes route/state/screen. Folder creation is owned by the Files tab content (root) and folder view (subfolders), not the bar.
 - Tab taps use `router.replace` and the tab screens set `animation: "none"`; tabs do not grow the stack.
+- The bar stays mounted across route changes (no remount/fade flash on screen switches). Scene changes slide horizontally: adding/opening a new note slides the tab bar content out left and slides the note bar (with its filled back button first) in from the right; pressing back reverses the motion (note bar out right, tabs in from the left). Respect reduced motion.
 - The back control uses `router.canGoBack() ? router.back() : router.replace("/")`.
 - A note or folder route must finish loading before note content or mutating actions are shown. On missing/error, replace with `/` and refresh the snapshot; the bar must not offer edit/star/reminder/delete for an unvalidated record.
-- The note screen’s view/edit mode is local state, not a route change. The bar animates between states with Reanimated layout transitions and respects reduced-motion settings.
+- The note screen’s view/edit mode is local state, not a route change. Within the same bar scene, items update in place without remounting/fading (only the scene-change slide transition animates), and reduced-motion settings are respected.
 - Deleting a note while its editor is open must cancel pending auto-save and navigate back after the confirmed delete.
 - Star/reminder toggles from the bar must not be overwritten by a stale editor snapshot; use partial updates or a shared note store.
 - The bar is rendered outside the `Stack` in the root layout, inside a `View` with `flex: 1`; use `zIndex`/`elevation` on Android. Do not use `presentation: "modal"` for the note screen if the bar must stay visible.
-- Screens need top safe-area handling (headers are hidden) and bottom content padding equal to the bar height. The editor also needs padding for the keyboard/compact bar.
-- Compact keyboard mode hides the tab/add/action-slot controls. In note edit mode it keeps the back/done/save-status controls and moves secondary actions into the 3-dot menu if space is tight.
+- Screens need top safe-area handling (headers are hidden) and bottom content padding equal to the bar height plus its bottom offset. The editor uses the smaller keyboard-open bar measurements.
+- Keyboard mode keeps the same buttons and four-slot layout on every route (tabs/+ stay visible; note edit/folder states keep their slots). The bar smoothly halves in height by scaling padding, buttons, and icons to half size, and drops to a minimal bottom offset above the keyboard (`KeyboardStickyView` lifts it). Nothing is hidden or swapped to a different action set.
 
 ## Auto-save
 
@@ -143,7 +151,7 @@ Rules:
 Use `react-native-keyboard-controller`:
 
 - Wrap the root layout in `KeyboardProvider`.
-- Use `KeyboardStickyView` / the Reanimated keyboard hooks for the floating bar and compact mode.
+- Use `KeyboardStickyView` / the Reanimated keyboard hooks for the floating bar so it stays above the keyboard while its half-height compact transition animates smoothly.
 - Use `KeyboardAwareScrollView` for the note editor.
 - Do not add the keyboard height on top of an already-resized window or double-count the safe-area bottom inset.
 - Web is best-effort; the native keyboard behavior is the priority.
@@ -191,7 +199,7 @@ Use the existing `IconSymbol` wrapper and extend its SF Symbol → Material Icon
 | Files tab | `house.fill` / `house` | `home` |
 | Calendar tab | `calendar` | `calendar-month` |
 | Settings tab | `gearshape.fill` / `gearshape` | `settings` |
-| Add note | `plus` | `add` |
+| Add (+) | `plus` | `add` |
 | Back | `chevron.left` | `chevron-left` |
 | Edit | `pencil` | `edit` |
 | Done | `checkmark` | `check` |
@@ -202,7 +210,6 @@ Use the existing `IconSymbol` wrapper and extend its SF Symbol → Material Icon
 | Folder | `folder` | `folder` |
 | New folder | `folder.badge.plus` | `create-new-folder` |
 | New note | `square.and.pencil` | `edit-note` |
-| Static notes | `doc.text` | `description` |
 
 ## Task ownership matrix
 
@@ -211,14 +218,13 @@ Use the existing `IconSymbol` wrapper and extend its SF Symbol → Material Icon
 | Route map, models, nav state machine, platform scope | 00 (this file) |
 | Root Stack, floating bar shell, route files, tab replacement | 01 |
 | Visual system, bar transitions, theme/dark mode styling | 02 |
-| Drag research (if adopted, coexist with the bar) | 03 |
+| Drag and reorder (press-and-hold drag of notes/folders; persisted order index) | 08 |
 | SQLite tables/migrations for `notes` and `folders`, full-snapshot reads, indexes, cascade transaction | 04 |
 | Note + Folder CRUD, UUIDs, validation, nullable existence checks, cascade delete, reminder-cancel hook | 05 |
 | Single `/note/[id]` screen, view/edit modes, auto-save, folder assignment, load-failure redirect/refresh | 06 |
 | Files list, folder view, folder CRUD UI, note navigation from the latest snapshot, stale-ID pruning | 07 |
-| Widget deep link to `/note/[id]`, stale-note fallback + snapshot refresh | 08 |
-| Calendar tab, reminder picker, notifications, cancellation on delete, missing-note deep-link guard | 09 |
-| `/static-notes` screen and Files action-slot entry | 10 |
+| Widget deep link to `/note/[id]`, stale-note fallback + snapshot refresh | 09 |
+| Calendar tab, reminder picker, notifications, cancellation on delete, missing-note deep-link guard | 10 |
 | `/settings` tab, theme toggle, defaults, about | 11 |
 | Test strategy, Jest/RNTL setup, E2E/native matrix | 00 setup + `agents/testing.md`; every task owns its tests |
 | CI pipeline: tests + Android APK + iOS simulator build | 12 |
@@ -229,7 +235,6 @@ Use the existing `IconSymbol` wrapper and extend its SF Symbol → Material Icon
 - **Files** — the root notes/folders tab (`/`).
 - **Folder** — a row in the folder table; nested via `parentId`.
 - **Note screen** — `/note/[id]`; has **view mode** and **edit mode**.
-- **Static notes** — read-only sample notes at `/static-notes`.
 - **Calendar** — `/calendar`; month grid plus selected-day reminders/notes.
 - **Settings** — `/settings`.
 - **Snapshot (cache)** — the latest full read of `notes` and `folders` used to render lists. SQLite is authoritative; the in-memory snapshot is replaced atomically after every refresh.

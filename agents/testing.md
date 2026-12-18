@@ -25,7 +25,7 @@ Rules:
 - Extract pure logic (route builders, date/calendar math, save-state transitions, widget serialization) so it is unit-testable.
 - No arbitrary sleeps. Use fake timers for debounce and explicit promises for async work.
 - Do not commit failing tests. “Tests first” means the red step happens while working the task, not on `main`.
-- Docs-only/research tasks (the decision parts of 02 and 03) are verified by their written acceptance criteria; add code tests only for behavior they introduce.
+- Docs-only/research tasks (the decision parts of 02 and 08) are verified by their written acceptance criteria; add code tests only for behavior they introduce.
 
 ## Installed unit/component stack
 
@@ -137,7 +137,7 @@ maestro test .maestro/
 - Manual: check typography, spacing, safe areas, keyboard overlap, dark mode, reduced motion, and RTL/text scaling if added.
 - Do not use Playwright/Chromatic or other DOM screenshot tools for native React Native screens.
 
-At minimum, capture: Files list (empty/populated), folder view, note view, note edit, new-note edit, compact keyboard bar, static notes, Settings light/dark, calendar, reminder picker, and each widget family.
+At minimum, capture: Files list (empty/populated), folder view, note view, note edit, new-note edit, keyboard-open half-height bar (minimal bottom offset), fixed four-slot tab bar on Files/Calendar/Settings, Settings light/dark, calendar, reminder picker, and each widget family.
 
 ## Notifications
 

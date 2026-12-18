@@ -7,8 +7,8 @@ import { useBarInsets } from "@/hooks/useBarInsets";
 
 // TASK 07: implement the Files tab.
 // List notes and folders from the latest full snapshot; folder and note taps
-// navigate to /folder/[id] and /note/[id]. The bar's action slot opens
-// /static-notes.
+// navigate to /folder/[id] and /note/[id]. Root folder creation lives in the
+// Files tab content; the bar's + button creates a new note directly.
 export default function FilesScreen() {
     const { top, screenBottomPadding } = useBarInsets();
 

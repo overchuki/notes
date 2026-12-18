@@ -16,7 +16,7 @@ Project: "notes" — an unfinished, intentionally basic mobile notes app built w
 - CI builds are **planned but not implemented** in task 12 (`agents/tasks/12-smoke-tests.md`): GitHub Actions would run the unit suite, typecheck, lint, then build an Android debug APK (`ubuntu-latest`) and an iOS simulator app (`macos-latest`). The repo is public, so standard GitHub-hosted runners would be free. No workflow file is committed yet.
 - App IDs are `com.overchuki.notes` on both platforms.
 - Full E2E/smoke, visual regression, notification, widget, and build verification is task 12. Store signing/submission is task 13 (`agents/tasks/13-deployment.md`).
-- Styling is still undecided (task 02). There is no persistence yet. Reminders/calendar, static notes, the widget, and Settings are pending.
+- Styling is decided (task 02): bare `StyleSheet` plus design tokens (no NativeWind/Tailwind); the template's `Themed*` components are replaced by token-based primitives; themes are defined as 5 colors with light and dark mode versions. There is no persistence yet. Reminders/calendar, the widget, and Settings are pending.
 - Design reference: Google Keep (simple list of notes, quick capture, per-note options), plus a home screen widget.
 
 ## Testing
@@ -35,14 +35,13 @@ Each task is one major area; concerns are kept separate and ordered by dependenc
 0. Foundations: route map, note/folder model, navigation state machine, platform scope, task ownership (`agents/tasks/00-foundations.md`).
 1. Navigation shell: root Stack, floating bar, route files, tab replacement.
 2. Decide styling approach (NativeWind vs bare `StyleSheet`) and the visual system for the bar/transitions.
-3. Research draggable libraries.
 4. Storage layer (local SQLite via `expo-sqlite`, with an option to sync with cloud); `notes` and `folders` tables.
 5. Note and Folder model CRUD (load/save/update/delete, validation, cascade folder delete).
 6. Note screen (`/note/[id]`): view/edit modes, auto-save, folder assignment.
 7. View notes: Files tab, folder browsing, note navigation.
-8. Home screen widget (Android and/or iOS).
-9. Calendar tab and scheduled reminders.
-10. Static notes screen.
+8. Drag and reorder: persisted ordering of notes and folders with press-and-hold drag (library decision: gesture-handler + reanimated); cross-list moves via drop targets (`agents/tasks/08-drag-reorder.md`).
+9. Home screen widget (Android and/or iOS) (`agents/tasks/09-widget.md`).
+10. Calendar tab and scheduled reminders (`agents/tasks/10-reminders.md`).
 11. Settings page (theme, defaults, about).
 12. CI builds and full smoke/device verification: GitHub Actions Android APK + iOS simulator app, Maestro flows, visual baselines, notifications, widgets (`agents/tasks/12-smoke-tests.md`).
 13. Store deployment: signing, TestFlight/Play internal testing, listings, staged rollout, rollback (`agents/tasks/13-deployment.md`).

@@ -7,7 +7,6 @@ import {
     NEW_NOTE_ACTIONS,
     NOTE_ACTIONS,
     ROUTES,
-    STATIC_NOTE_ACTIONS,
     formatSaveStatus,
     getFolderRouteId,
     getNoteRouteId,
@@ -25,33 +24,17 @@ const baseNote: NoteBarState = {
 };
 
 describe("resolveBarState", () => {
-    it("returns the Files tab with add and the Files action slot", () => {
-        expect(resolveBarState("/", null)).toMatchObject({
+    it.each([
+        ["/", "files"],
+        ["/calendar", "calendar"],
+        ["/settings", "settings"],
+    ] as const)("returns the %s tab with the + action", (pathname, tabId) => {
+        expect(resolveBarState(pathname, null)).toEqual({
             kind: "tab",
             mode: "tabs",
-            tabId: "files",
+            tabId,
             showAdd: true,
-            actionSlot: { id: "files-actions", route: ROUTES.staticNotes },
-        });
-    });
-
-    it("returns the Calendar tab with add and the calendar action slot", () => {
-        expect(resolveBarState("/calendar", null)).toMatchObject({
-            kind: "tab",
-            mode: "tabs",
-            tabId: "calendar",
-            showAdd: true,
-            actionSlot: { id: "calendar-actions", route: null },
-        });
-    });
-
-    it("returns the Settings tab with no add or action slot", () => {
-        expect(resolveBarState("/settings", null)).toMatchObject({
-            kind: "tab",
-            mode: "tabs",
-            tabId: "settings",
-            showAdd: false,
-            actionSlot: null,
+            actions: [],
         });
     });
 
@@ -161,6 +144,7 @@ describe("resolveBarState", () => {
             "/folder",
             "/folder/",
             "/calendar/",
+            "/static-notes",
         ]) {
             expect(resolveBarState(pathname, null)).toBeNull();
         }
@@ -177,14 +161,6 @@ describe("resolveBarState", () => {
             mode: "folder",
             folderId: "folder-1",
             actions: FOLDER_ACTIONS,
-        });
-    });
-
-    it("returns the static-notes state with static note actions", () => {
-        expect(resolveBarState("/static-notes", null)).toMatchObject({
-            kind: "static-notes",
-            mode: "static-notes",
-            actions: STATIC_NOTE_ACTIONS,
         });
     });
 });
@@ -228,10 +204,13 @@ describe("tab navigation targets", () => {
 
     it("exposes stable testID helpers", () => {
         expect(NAV_TEST_IDS.bar).toBe("bottom-nav");
+        expect(NAV_TEST_IDS.row).toBe("bottom-nav-row");
         expect(NAV_TEST_IDS.tab("files")).toBe("nav-tab-files");
         expect(NAV_TEST_IDS.add).toBe("nav-add");
+        expect(NAV_TEST_IDS.addCircle).toBe("nav-add-circle");
         expect(NAV_TEST_IDS.action("edit")).toBe("nav-action-edit");
-        expect(NAV_TEST_IDS.actionSlot("files")).toBe("nav-action-slot-files");
+        expect(NAV_TEST_IDS.more).toBe("nav-action-more");
+        expect(NAV_TEST_IDS.menu).toBe("nav-menu");
         expect(NAV_TEST_IDS.saveStatus).toBe("nav-save-status");
     });
 });

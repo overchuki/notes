@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Define the CI build and full smoke-verification workload. This task is **not implemented yet**: no workflow file, build artifacts, Maestro suite, or visual baselines exist in the repo. It records what to build and verify after tasks 00–11. It does **not** replace the unit/component/integration tests owned by tasks 00–11, and it does **not** submit to stores (task 13).
+Define the CI build and full smoke-verification workload. This task is **not implemented yet**: no workflow file, build artifacts, Maestro suite, or visual baselines exist in the repo. It records what to build and verify after tasks 00–10 and 11. It does **not** replace the unit/component/integration tests owned by those tasks, and it does **not** submit to stores (task 13).
 
 ## Dependencies
 
-- Tasks 00–11 implemented.
+- Tasks 00–10 and 11 implemented.
 - Stable IDs in `app.json`: `com.overchuki.notes` for both `ios.bundleIdentifier` and `android.package` (already set).
 - A CI provider. The recommended implementation is GitHub Actions; the repository is public, so standard GitHub-hosted runners are free.
 - Development/preview builds for native features; Expo Go is acceptable only for early JS/UI checks.
@@ -75,11 +75,11 @@ Write the Maestro flows first against the acceptance criteria, then run them on 
 - Files / Calendar / Settings tab switching; no stack growth; active tab state.
 - Back from each pushed screen; deep link with no history falls back to Files.
 - Safe areas and the floating bar do not cover content.
-- Keyboard opens: compact bar, editor caret visible, bar stays above the keyboard.
+- Keyboard opens: same bar buttons, bar smoothly halves in height with a minimal bottom offset, editor caret visible, bar stays above the keyboard.
 - Dark mode and large-text layout remain usable.
 
 ### Notes
-- Add note → edit mode; type title/content; autosave status; done → view mode.
+- Tap + → new note opens directly in edit mode (bar content slides left/note bar enters from the right with the filled back button leading; back reverses); type title/content; autosave status; done → view mode.
 - Kill/relaunch the app; note content persists and opens in view mode.
 - Edit an existing note; star/unstar; reminder set/clear.
 - Delete: confirmation, cancellation, and confirmed delete returns to the list.
@@ -98,11 +98,6 @@ Write the Maestro flows first against the acceptance criteria, then run them on 
 - Cascade deletes notes/subfolders, cancels reminders, and refreshes the list/widget.
 - Deep-linked missing folder falls back to Files.
 
-### Static notes
-- Files action slot opens `/static-notes`; back returns to Files.
-- Static notes remain read-only; optional copy creates a normal note.
-- No fourth tab and no static note opened through `/note/[id]`.
-
 ### Calendar and reminders
 - Month navigation and selected-day list.
 - Schedule a near-future local reminder; grant and deny permission paths.
@@ -114,11 +109,11 @@ Write the Maestro flows first against the acceptance criteria, then run them on 
 ### Settings
 - Theme toggle light/dark/system; preference persists across relaunch.
 - Default reminder time/folder and About/version render correctly.
-- No add button or action slot on the Settings tab.
+- The Settings tab keeps the fixed four-slot bar (Files / Calendar / Settings / +); + creates a note and there is no separate action slot.
 
 ### Widget
-- JS/widget data is covered by task 08 unit tests.
-- Native widget rendering is covered by task 08 platform tests.
+- JS/widget data is covered by task 09 unit tests.
+- Native widget rendering is covered by task 09 platform tests.
 - Manual/device checklist: add the widget, resize families, light/dark, edit a note, confirm refresh.
 - Tap the widget/deep link and confirm `/note/[id]`; deleted note falls back to Files.
 - Maestro can verify the app side with `openLink`, not home-screen widget rendering.
@@ -129,8 +124,8 @@ Capture and compare at least:
 
 - Files empty/populated, folder view, cascade dialog
 - Note view, note edit, new-note edit, empty/Untitled note
-- Compact keyboard bar
-- Static notes
+- Keyboard-open half-height bar (minimal bottom offset)
+- Fixed four-slot tab bar on Files/Calendar/Settings
 - Calendar month/selected day, reminder picker
 - Settings light/dark
 - Widget families (native snapshots, not Maestro)
@@ -149,7 +144,7 @@ Maestro supports Android emulators/physical Android and iOS simulators; it does 
 ## Tooling policy
 
 - **Maestro:** primary smoke driver; one YAML suite for Android/iOS, deep links, permissions, notifications, screenshots/view shots.
-- **Detox:** only for precise gestures (for example drag in task 03) or RN synchronization problems. Pair with `jest-image-snapshot`.
+- **Detox:** only for precise gestures (for example drag in task 08) or RN synchronization problems. Pair with `jest-image-snapshot`.
 - **Appium/XCUITest/UiAutomator:** only for OS surfaces Maestro cannot reach.
 - **Native widget tests:** Robolectric/Paparazzi/AppWidgetHost on Android; WidgetKit snapshots/XCUITest SpringBoard on iOS.
 
@@ -177,4 +172,13 @@ When this task is implemented:
 
 ## Task 01 handoff notes
 
-- `.maestro/navigation-smoke.yaml` (task 01) covers only launch, tab switching, settings-toggle visibility, the static-notes slot, and add/back — and it was not executed on devices during task 01. Run it on Android and iOS here, and extend the suite with the flows the task 01 file does not yet cover: folder open → new note in folder → back, note view → edit → done with typing and save-status changes, overflow-menu delete confirm/cancel, calendar “Today” slot behavior (task 09), static-notes copy (task 10), settings toggle press + relaunch persistence (task 11), deep-link back fallback for folder/static-notes routes, and the compact-keyboard/caret checks. Jest mocks `KeyboardStickyView` and Reanimated, so the sticky-bar-above-keyboard and layout-animation behavior can only be verified natively here or in the manual pass.
+- `.maestro/navigation-smoke.yaml` (task 01) covers only launch, tab switching, settings-toggle visibility, the fixed four-slot bar, and +/back — and it was not executed on devices during task 01. Run it on Android and iOS here, and extend the suite with the flows the task 01 file does not yet cover: folder open → new note in folder → back, note view → edit → done with typing and save-status changes, overflow-menu delete confirm/cancel, calendar Today behavior in screen content (task 10), settings toggle press + relaunch persistence (task 11), deep-link back fallback for folder routes, and the keyboard-open/caret checks (bar smoothly halves in height with the same buttons and a minimal bottom offset). Jest mocks `KeyboardStickyView` and Reanimated, so the sticky-bar-above-keyboard, no-layout-shift behavior, and layout-animation behavior can only be verified natively here or in the manual pass.
+
+## Open scoping questions
+
+1. CI provider: GitHub Actions confirmed? Is the repo public (free runners)?
+2. Maestro flow file naming and conventions (.maestro/*.yaml)?
+3. Visual baseline tooling choice (which tool/config, fixed device settings)?
+4. Notification testing approach in Maestro (can it tap the notification shade)?
+5. Android SDK/Xcode image pinning strategy?
+6. Artifact naming/upload (partially specified) — retention 14 days confirmed?

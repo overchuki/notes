@@ -1,4 +1,4 @@
-# Task 09 — Calendar and reminders
+# Task 10 — Calendar and reminders
 
 Add the Calendar tab at `/calendar` and scheduled reminders as an option for each note.
 
@@ -6,7 +6,8 @@ Calendar:
 
 - A real calendar view: month grid plus a selected-day list of notes/reminders.
 - Tapping a note opens `/note/[id]`; the bar’s reminder action remains available there.
-- The add button on the Calendar tab can create a new note with the selected day as the default reminder date.
+- The bar’s **+** button on the Calendar tab can create a new note with the selected day as the default reminder date.
+- A Today control belongs in the Calendar screen content; the bottom bar no longer has a calendar action slot.
 - In this milestone the month grid and selected-day list live in `/calendar`; no nested day route is required.
 
 Reminders:
@@ -31,6 +32,14 @@ Reminders:
 
 ## Task 01 shell handoff notes
 
-- `app/calendar.tsx` already registers a stub `today` handler under `CALENDAR_ACTIONS_KEY` for the bar's calendar action slot. Implement the real select/scroll-to-today behavior in that handler (the slot currently does nothing beyond being wired/testable).
-- The Calendar tab add button currently creates a note with no reminder default (`BottomNav`'s `openNewNote` carries no date). To satisfy “selected day as the default reminder date” above, extend the add flow with a selected-day contract (e.g. a calendar-scoped default passed to the note screen) — this crosses the task 01 bar contract, so coordinate the shape rather than assuming a param exists.
-- The note screen's `reminder` bar action is a registered no-op stub, and `NoteBarState` has no reminder flag yet, so the bell always renders outline. Publishing reminder-enabled state for the filled bell icon is a joint task 06/09 contract extension (see tasks 05/06 notes).
+- Add the select/scroll-to-today control to the Calendar screen content (the bar has no calendar action slot).
+- The Calendar tab’s + action currently creates a note with no reminder default (`BottomNav` pushes `/note/...?new=1` without a date). To satisfy “selected day as the default reminder date” above, extend the add flow with a selected-day contract (e.g. a calendar-scoped default passed to the note screen) — this crosses the task 01 bar contract, so coordinate the shape rather than assuming a param exists.
+- The note screen's `reminder` bar action is a registered no-op stub, and `NoteBarState` has no reminder flag yet, so the bell always renders outline. Publishing reminder-enabled state for the filled bell icon is a joint task 06/10 contract extension (see tasks 05/06 notes).
+
+## Open scoping questions
+
+1. Calendar grid implementation: which library (react-native-calendar, custom) and month navigation API?
+2. Reminder picker component/config: datetimepicker mode (date/time), 24h/12h, min/max date?
+3. Repeat options for reminders (one-shot only, or daily/weekly/monthly)?
+4. Timezone handling: how reminderAt is stored and how scheduling resolves the timezone (device local)?
+5. The selected-day default for the Calendar + action: what exact param/contract passes the selected day to the note screen (task 01 handoff notes this needs coordination)?

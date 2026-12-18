@@ -33,10 +33,10 @@ jest.mock("react-native-keyboard-controller", () => {
         useKeyboardState: jest.fn((selector?: (state: typeof keyboardState) => unknown) =>
             selector ? selector(keyboardState) : keyboardState,
         ),
-        useReanimatedKeyboardAnimation: () => ({
+        useReanimatedKeyboardAnimation: jest.fn(() => ({
             height: { value: 0 },
             progress: { value: 0 },
-        }),
+        })),
         KeyboardController: {
             setInputMode: jest.fn(),
             setDefaultMode: jest.fn(),
@@ -54,7 +54,10 @@ function mockReanimatedModule() {
     const RN = require("react-native");
     const animation = () => {
         const builder: Record<string, unknown> = {};
-        builder.duration = () => builder;
+        builder.duration = (duration?: number) => {
+            builder.lastDuration = duration;
+            return builder;
+        };
         builder.delay = () => builder;
         builder.springify = () => builder;
         builder.damping = () => builder;
@@ -98,12 +101,31 @@ function mockReanimatedModule() {
         withTiming: (value: unknown) => value,
         withSpring: (value: unknown) => value,
         withDelay: (_delay: number, value: unknown) => value,
-        interpolate: () => 0,
+        interpolate: (value: number, inputRange: number[], outputRange: number[]) => {
+            if (value <= inputRange[0]) return outputRange[0];
+            const last = inputRange.length - 1;
+            if (value >= inputRange[last]) return outputRange[last];
+            for (let index = 0; index < last; index += 1) {
+                if (value <= inputRange[index + 1]) {
+                    const span = inputRange[index + 1] - inputRange[index];
+                    const progress = span === 0 ? 0 : (value - inputRange[index]) / span;
+                    return (
+                        outputRange[index] +
+                        progress * (outputRange[index + 1] - outputRange[index])
+                    );
+                }
+            }
+            return outputRange[last];
+        },
         Extrapolation: { CLAMP: "clamp", EXTEND: "extend", IDENTITY: "identity" },
         ReduceMotion: { System: "system", Always: "always", Never: "never" },
         FadeIn: animation(),
         FadeOut: animation(),
         LinearTransition: animation(),
+        SlideInLeft: animation(),
+        SlideInRight: animation(),
+        SlideOutLeft: animation(),
+        SlideOutRight: animation(),
     };
 }
 

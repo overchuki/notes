@@ -9,7 +9,6 @@ export const ROUTES = {
     files: "/",
     calendar: "/calendar",
     settings: "/settings",
-    staticNotes: "/static-notes",
     note: (id: string) => `/note/${encodeURIComponent(id)}`,
     // Generate `id` with a UUID (task 04/05 use expo-crypto randomUUID) before calling.
     newNote: (id: string, folderId?: string | null) =>
@@ -19,7 +18,7 @@ export const ROUTES = {
 
 export type NoteMode = "view" | "edit";
 
-export type NavMode = "tabs" | "note" | "folder" | "static-notes";
+export type NavMode = "tabs" | "note" | "folder";
 
 export type NavActionId =
     | "back"
@@ -31,8 +30,7 @@ export type NavActionId =
     | "new-note"
     | "new-folder"
     | "rename-folder"
-    | "delete-folder"
-    | "copy-static-note";
+    | "delete-folder";
 
 export const NAV_TABS = [
     { id: "files", label: "Files", route: ROUTES.files, icon: "house.fill", iconOutline: "house" },
@@ -42,14 +40,41 @@ export const NAV_TABS = [
 
 export type NavTabId = (typeof NAV_TABS)[number]["id"];
 
-export const NAV_ADD = { label: "New note", icon: "plus" } as const;
+/**
+ * The bar always reserves four equal-width slots to prevent layout shifts.
+ *
+ * Bar styling note: every bar button (tabs, +, and back/edit/done/reminder/
+ * more/folder actions) uses the same circular, icon-only button size. Action
+ * buttons are filled with the tint color; tab buttons are unfilled with a
+ * faint filled circle behind the selected tab. Buttons are evenly distributed
+ * with the outer two inset by the bar padding, so the left/right rounded
+ * padding around their circles stays symmetric. When the keyboard is open the
+ * same buttons remain, scaled to half size with a minimal bottom offset.
+ */
+export const NAV_BAR_SLOT_COUNT = 4;
+export const NAV_TAB_SLOT_COUNT = NAV_TABS.length + 1;
+/**
+ * Uniform bar padding; top/right/bottom/left all match. The outer buttons are
+ * inset by exactly this amount from the rounded ends, so the circle has even
+ * padding around its edge.
+ */
+export const NAV_BAR_PADDING = 6;
+/** Every bar button shares this circular size so nav/note bars are equally tall. */
+export const NAV_BAR_BUTTON_SIZE = 52;
+/** Icon size scales with the bar button size. */
+export const NAV_BAR_ICON_SIZE = 26;
+/** The bar is narrower than the screen for a floating pill look. */
+export const NAV_BAR_HORIZONTAL_MARGIN = 40;
 
-export const NAV_ACTION_SLOTS = {
-    files: { id: "files-actions", label: "Static notes", icon: "doc.text", route: ROUTES.staticNotes },
-    calendar: { id: "calendar-actions", label: "Today", icon: "calendar", route: null },
+/** Keyboard-open bar scales padding, buttons, and icons to half (height 32). */
+export const NAV_BAR_COMPACT_PADDING = NAV_BAR_PADDING / 2;
+export const NAV_BAR_COMPACT_BUTTON_SIZE = NAV_BAR_BUTTON_SIZE / 2;
+export const NAV_BAR_COMPACT_ICON_SIZE = NAV_BAR_ICON_SIZE / 2;
+
+export const NAV_ADD = {
+    label: "New note",
+    icon: "plus",
 } as const;
-
-export type NavActionSlot = (typeof NAV_ACTION_SLOTS)[keyof typeof NAV_ACTION_SLOTS];
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -82,15 +107,12 @@ export const FOLDER_ACTIONS: readonly NavActionId[] = [
     "delete-folder",
 ];
 
-export const STATIC_NOTE_ACTIONS: readonly NavActionId[] = ["back", "copy-static-note"];
-
 export const NAV_ROUTE_RULES = [
     { pattern: /^\/$/, mode: "tabs" },
     { pattern: /^\/calendar$/, mode: "tabs" },
     { pattern: /^\/settings$/, mode: "tabs" },
     { pattern: /^\/note\/[^/]+$/, mode: "note" },
     { pattern: /^\/folder\/[^/]+$/, mode: "folder" },
-    { pattern: /^\/static-notes$/, mode: "static-notes" },
 ] as const satisfies readonly { pattern: RegExp; mode: NavMode }[];
 
 export function getNavMode(pathname: string): NavMode {
@@ -128,7 +150,6 @@ export type TabBarState = {
     mode: "tabs";
     tabId: NavTabId;
     showAdd: boolean;
-    actionSlot: NavActionSlot | null;
     actions: readonly NavActionId[];
 };
 
@@ -150,17 +171,7 @@ export type FolderBarState = {
     actions: readonly NavActionId[];
 };
 
-export type StaticNotesBarState = {
-    kind: "static-notes";
-    mode: "static-notes";
-    actions: readonly NavActionId[];
-};
-
-export type ResolvedBarState =
-    | TabBarState
-    | NoteBarResolvedState
-    | FolderBarState
-    | StaticNotesBarState;
+export type ResolvedBarState = TabBarState | NoteBarResolvedState | FolderBarState;
 
 /**
  * Pure state-machine resolver for the floating bar. Note routes return `null`
@@ -226,33 +237,18 @@ export function resolveBarState(
         };
     }
 
-    if (navMode === "static-notes") {
-        return {
-            kind: "static-notes",
-            mode: "static-notes",
-            actions: STATIC_NOTE_ACTIONS,
-        };
-    }
-
     // Unknown/unmatched routes (including `/note` or `/folder` without an ID
     // and nested paths the patterns reject) render no bar, rather than
     // incorrectly highlighting the Files tab. `getNavMode` keeps its
     // historical "tabs" fallback for other callers/tests.
     const tabId = getActiveTabId(pathname);
     if (!tabId) return null;
-    const actionSlot =
-        tabId === "files"
-            ? NAV_ACTION_SLOTS.files
-            : tabId === "calendar"
-              ? NAV_ACTION_SLOTS.calendar
-              : null;
 
     return {
         kind: "tab",
         mode: "tabs",
         tabId,
-        showAdd: tabId !== "settings",
-        actionSlot,
+        showAdd: true,
         actions: [],
     };
 }
@@ -289,20 +285,33 @@ export function goBackOrHome(
     }
 }
 
-export const NAV_BAR_HEIGHT = 64;
-export const NAV_BAR_COMPACT_HEIGHT = 56;
+export const NAV_BAR_HEIGHT = NAV_BAR_BUTTON_SIZE + NAV_BAR_PADDING * 2;
+export const NAV_BAR_COMPACT_HEIGHT =
+    NAV_BAR_COMPACT_BUTTON_SIZE + NAV_BAR_COMPACT_PADDING * 2;
 export const NAV_BAR_MARGIN = 12;
 export const NAV_BAR_CONTENT_EXTRA = 24;
+/** Minimum gap below the bar when there is no bottom safe-area inset. */
+export const NAV_BAR_MIN_BOTTOM_MARGIN = 8;
+/** Extra breathing room between the bar and the bottom safe area. */
+export const NAV_BAR_BOTTOM_OFFSET = 8;
+/** Minimal gap between the bar and the keyboard when it is open. */
+export const NAV_BAR_KEYBOARD_BOTTOM_MARGIN = 4;
+
+/** Closed-keyboard bottom offset including the safe-area inset. */
+export function getBarBottomMargin(bottomInset: number): number {
+    return Math.max(bottomInset, NAV_BAR_MIN_BOTTOM_MARGIN) + NAV_BAR_BOTTOM_OFFSET;
+}
 
 /** Stable IDs shared by RNTL, Maestro, and the bar. */
 export const NAV_TEST_IDS = {
     bar: "bottom-nav",
     tab: (id: NavTabId) => `nav-tab-${id}`,
     add: "nav-add",
+    addCircle: "nav-add-circle",
     action: (id: NavActionId) => `nav-action-${id}`,
     more: "nav-action-more",
     menu: "nav-menu",
-    actionSlot: (tab: keyof typeof NAV_ACTION_SLOTS) => `nav-action-slot-${tab}`,
+    row: "bottom-nav-row",
     saveStatus: "nav-save-status",
     screens: {
         files: "files-screen",
@@ -310,6 +319,5 @@ export const NAV_TEST_IDS = {
         settings: "settings-screen",
         note: "note-screen",
         folder: "folder-screen",
-        staticNotes: "static-notes-screen",
     },
 } as const;
