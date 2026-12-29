@@ -1,5 +1,7 @@
 # Igor's Notes
 
+> Development moved to a private repo. A public version may follow.
+
 A simple notes app I made for myself because somehow there wasn't one out there to fit my needs.
 
 # Project plan
